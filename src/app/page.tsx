@@ -50,10 +50,10 @@ import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
 import { HeroCanvas } from "@/components/HeroCanvas";
 import {
-  PROBE_SEQ_V4_TEXT,
-  PROBE_SEQ_V4_ANALYSIS,
-  PROBE_SEQ_V4_POTENTIAL_ISSUES,
-  PROBE_SEQ_V4_CHASE_EMAILS,
+  TEST_PROTOCOL_TEXT,
+  TEST_PROTOCOL_ANALYSIS,
+  TEST_PROTOCOL_POTENTIAL_ISSUES,
+  TEST_PROTOCOL_CHASE_EMAILS,
 } from "@/lib/test-protocol";
 
 type AppState = "input" | "uploading" | "analyzing" | "results" | "error";
@@ -494,8 +494,8 @@ export default function Home() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      setProtocolText(PROBE_SEQ_V4_TEXT);
-                      const q = PROBE_SEQ_V4_ANALYSIS;
+                      setProtocolText(TEST_PROTOCOL_TEXT);
+                      const q = TEST_PROTOCOL_ANALYSIS;
                       setProtocolMeta({ protocolTitle: q.protocolTitle, summary: q.summary });
                       setSteps(q.steps);
                       setIssues(q.issues);
@@ -504,11 +504,11 @@ export default function Home() {
                       setReagentProducts(q.reagentProducts ?? []);
                       setImprovedProtocol(q.improvedProtocol);
                       setAppState("results");
-                      searchLiterature(q.protocolTitle || "Probe-Seq");
-                      searchCommunity(q.protocolTitle || "Probe-Seq");
-                      setPotentialIssuesData(PROBE_SEQ_V4_POTENTIAL_ISSUES);
+                      searchLiterature(q.protocolTitle || "RNA extraction");
+                      searchCommunity(q.protocolTitle || "RNA extraction");
+                      setPotentialIssuesData(TEST_PROTOCOL_POTENTIAL_ISSUES);
                       setPotentialIssuesLoading(false);
-                      setChaseEmails(PROBE_SEQ_V4_CHASE_EMAILS);
+                      setChaseEmails(TEST_PROTOCOL_CHASE_EMAILS);
                       setChaseLoading(false);
                       if (q.reagentProducts?.length) {
                         lookupProducts(q.reagentProducts);
@@ -516,7 +516,7 @@ export default function Home() {
                     }}
                   >
                     <Beaker className="w-3.5 h-3.5" />
-                    Test: Probe-Seq v4
+                    Test: RNA Extraction
                   </Button>
                 </div>
               </div>
@@ -670,40 +670,27 @@ export default function Home() {
                   <Sparkles className="w-4 h-4 mr-1.5" />
                   Improved Protocol
                 </TabsTrigger>
-                <TabsTrigger value="literature">
-                  <BookOpen className="w-4 h-4 mr-1.5" />
-                  Literature
-                </TabsTrigger>
-                <TabsTrigger value="potential-issues">
-                  <Globe className="w-4 h-4 mr-1.5" />
-                  Potential Issues
-                </TabsTrigger>
                 <TabsTrigger value="reagents">
                   <Beaker className="w-4 h-4 mr-1.5" />
                   Reagents
                 </TabsTrigger>
-                <TabsTrigger value="chase-for-me">
-                  <Mail className="w-4 h-4 mr-1.5" />
-                  Chase for Me
+                <TabsTrigger value="potential-issues">
+                  <Globe className="w-4 h-4 mr-1.5" />
+                  Common Issues
+                </TabsTrigger>
+                <TabsTrigger value="literature">
+                  <BookOpen className="w-4 h-4 mr-1.5" />
+                  Literature
                 </TabsTrigger>
                 <TabsTrigger value="community">
                   <MessageSquare className="w-4 h-4 mr-1.5" />
                   Community
                 </TabsTrigger>
+                <TabsTrigger value="chase-for-me">
+                  <Mail className="w-4 h-4 mr-1.5" />
+                  Chase for Me
+                </TabsTrigger>
               </TabsList>
-
-              {/* Review — Annotated Protocol */}
-              <TabsContent value="review">
-                {analysis ? (
-                  <AnnotatedProtocol
-                    protocolText={protocolText}
-                    issues={analysis.issues}
-                    optimizations={analysis.optimizations}
-                  />
-                ) : (
-                  <SectionSkeleton rows={4} />
-                )}
-              </TabsContent>
 
               {/* Combined Analysis — Steps with inline Issues & Optimizations */}
               <TabsContent value="analysis">
@@ -841,6 +828,20 @@ export default function Home() {
                 )}
               </TabsContent>
 
+              {/* Review — Annotated Protocol */}
+              <TabsContent value="review">
+                {analysis ? (
+                  <AnnotatedProtocol
+                    protocolText={protocolText}
+                    improvedText={analysis.improvedProtocol}
+                    issues={analysis.issues}
+                    optimizations={analysis.optimizations}
+                  />
+                ) : (
+                  <SectionSkeleton rows={4} />
+                )}
+              </TabsContent>
+
               {/* Improved Protocol */}
               <TabsContent value="improved">
                 {analysis === null || improvedProtocol === null ? (
@@ -850,15 +851,6 @@ export default function Home() {
                 )}
               </TabsContent>
 
-
-              {/* Chase for Me */}
-              <TabsContent value="chase-for-me">
-                {analysis ? (
-                  <ChaseForMe analysis={analysis} protocolText={protocolText} prefetchedEmails={chaseEmails} prefetchedLoading={chaseLoading} />
-                ) : (
-                  <SectionSkeleton rows={3} />
-                )}
-              </TabsContent>
 
               {/* Community */}
               <TabsContent value="community">
@@ -915,34 +907,45 @@ export default function Home() {
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
                       <Search className="w-5 h-5 text-teal-600" />
-                      <h3 className="text-base font-semibold text-slate-900">ResearchGate</h3>
-                      <span className="text-xs text-slate-400">Q&amp;A and troubleshooting</span>
+                      <h3 className="text-base font-semibold text-slate-900">ResearchGate Q&amp;A</h3>
                     </div>
+                    <p className="text-xs text-slate-400">
+                      Searching for: <span className="font-medium text-slate-600">&ldquo;{protocolMeta?.protocolTitle || "lab protocol"}&rdquo;</span>
+                    </p>
                     <div className="grid sm:grid-cols-2 gap-2">
                       {[
-                        { label: "Protocol questions & answers", suffix: "protocol questions" },
-                        { label: "Troubleshooting discussions", suffix: "troubleshooting" },
-                        { label: "Methods & techniques", suffix: "methods" },
-                        { label: "Reagent alternatives", suffix: "reagent alternative substitution" },
-                        { label: "Optimisation tips", suffix: "optimisation tips improve yield" },
-                        { label: "Common mistakes", suffix: "common mistakes errors" },
+                        { label: "Protocol Q&A",           suffix: "protocol questions answers" },
+                        { label: "Troubleshooting",        suffix: "troubleshooting problems" },
+                        { label: "Methods & techniques",   suffix: "methods techniques" },
+                        { label: "Reagent alternatives",   suffix: "reagent alternative substitution" },
+                        { label: "Optimisation tips",      suffix: "optimisation tips improve yield" },
+                        { label: "Common mistakes",        suffix: "common mistakes errors pitfalls" },
+                        { label: "Buffer & concentration", suffix: "buffer concentration preparation" },
+                        { label: "Temperature & timing",   suffix: "temperature incubation time" },
+                        { label: "Low yield / no signal",  suffix: "low yield no signal failed" },
+                        { label: "Contamination issues",   suffix: "contamination purity degradation" },
+                        { label: "Equipment & settings",   suffix: "equipment settings parameters" },
+                        { label: "Reproducibility",        suffix: "reproducibility variability batch" },
                       ].map(({ label, suffix }) => {
-                        const q = encodeURIComponent(
-                          `${protocolMeta?.protocolTitle || "lab protocol"} ${suffix}`
-                        );
+                        const title = protocolMeta?.protocolTitle || "lab protocol";
+                        const query = `${title} ${suffix}`;
+                        const q = encodeURIComponent(query);
                         return (
                           <a
                             key={suffix}
                             href={`https://www.researchgate.net/search/question?q=${q}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 transition-colors group"
+                            className="flex flex-col gap-1 p-3 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 transition-colors group"
                           >
-                            <div className="flex items-center gap-2">
-                              <MessageSquare className="w-3.5 h-3.5 text-teal-500 flex-shrink-0" />
-                              <span className="text-sm text-slate-700 group-hover:text-teal-800">{label}</span>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <MessageSquare className="w-3.5 h-3.5 text-teal-500 flex-shrink-0" />
+                                <span className="text-sm font-medium text-slate-700 group-hover:text-teal-800">{label}</span>
+                              </div>
+                              <ExternalLink className="w-3 h-3 text-slate-300 group-hover:text-teal-500 flex-shrink-0" />
                             </div>
-                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 flex-shrink-0" />
+                            <p className="text-xs text-slate-400 group-hover:text-teal-600 truncate pl-5">&ldquo;{query}&rdquo;</p>
                           </a>
                         );
                       })}
@@ -982,11 +985,13 @@ export default function Home() {
                         <p className="text-sm text-slate-500">No articles found.</p>
                       </Card>
                     ) : (
-                      literature.map((article) => (
+                      literature.map((article, i) => (
                         <PubMedCard
                           key={article.pmid}
                           article={article}
                           hlTerms={analysis ? getHighlightTerms(analysis) : []}
+                          protocolTitle={protocolMeta?.protocolTitle}
+                          index={i}
                         />
                       ))
                     )}
@@ -1066,7 +1071,7 @@ export default function Home() {
                 )}
               </TabsContent>
 
-              {/* Potential Issues */}
+              {/* Common Issues */}
               <TabsContent value="potential-issues">
                 {analysis ? (
                   <PotentialIssues analysis={analysis} protocolText={protocolText} prefetchedData={potentialIssuesData} prefetchedLoading={potentialIssuesLoading} />

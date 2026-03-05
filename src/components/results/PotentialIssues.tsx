@@ -306,7 +306,7 @@ export function PotentialIssues({ analysis, protocolText, prefetchedData, prefet
         </div>
         <div>
           <h3 className="text-base font-semibold text-slate-900">
-            Potential Issues — {issuesData.protocolType}
+            Common Issues — {issuesData.protocolType}
           </h3>
           <p className="text-sm text-slate-500 mt-0.5">
             {totalIssues} commonly-reported problems across {issuesData.stages.length} stages of this protocol type, drawn from troubleshooting guides, forums, and technical documentation.

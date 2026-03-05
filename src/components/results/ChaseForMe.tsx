@@ -262,8 +262,8 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
                     <textarea
                       readOnly
                       value={emailItem.body}
-                      rows={10}
-                      className="w-full text-sm text-slate-700 bg-slate-50 rounded-md px-3 py-2 resize-y border border-slate-200 focus:outline-none font-mono leading-relaxed"
+                      rows={Math.min(Math.max(emailItem.body.split("\n").length + 1, 3), 20)}
+                      className="w-full text-sm text-slate-700 bg-slate-50 rounded-md px-3 py-2 resize-none border border-slate-200 focus:outline-none font-mono leading-relaxed"
                     />
                   </div>
                   <div className="flex gap-2 justify-end flex-wrap">

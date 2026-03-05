@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ExternalLink, ChevronDown, ChevronUp, BookOpen } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { HighlightedText } from "@/components/ui/HighlightedText";
@@ -9,10 +9,39 @@ import type { LiteratureArticle } from "@/types/analysis";
 interface PubMedCardProps {
   article: LiteratureArticle;
   hlTerms?: string[];
+  protocolTitle?: string;
+  index?: number;
 }
 
-export function PubMedCard({ article, hlTerms = [] }: PubMedCardProps) {
+export function PubMedCard({ article, hlTerms = [], protocolTitle, index = 0 }: PubMedCardProps) {
+  const [excerpt, setExcerpt] = useState<string | null>(null);
   const [abstractExpanded, setAbstractExpanded] = useState(false);
+  const hasFetched = useRef(false);
+
+  useEffect(() => {
+    if (!article.abstract || hasFetched.current) return;
+    hasFetched.current = true;
+
+    const delay = index * 400;
+    const timer = setTimeout(() => {
+      const context = protocolTitle
+        ? `${protocolTitle} lab protocol`
+        : "lab protocol methods";
+
+      fetch("/api/extract-excerpt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ abstract: article.abstract, context }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.excerpt) setExcerpt(data.excerpt);
+        })
+        .catch(() => {/* silently ignore — abstract is still shown */});
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const authorLine = [
     article.authors.slice(0, 3).join(", "),
@@ -50,7 +79,28 @@ export function PubMedCard({ article, hlTerms = [] }: PubMedCardProps) {
           </div>
         </div>
 
-        {/* Abstract (collapsible) */}
+        {/* Relevant excerpt */}
+        {excerpt ? (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
+            <p className="text-[10px] font-semibold text-blue-400 uppercase tracking-wider mb-1.5">
+              Most relevant excerpt
+            </p>
+            <p className="text-sm text-blue-900 leading-relaxed italic">
+              &ldquo;{excerpt}&rdquo;
+            </p>
+          </div>
+        ) : article.abstract ? (
+          /* Show excerpt skeleton while loading, then fall through to abstract toggle */
+          <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-3 animate-pulse">
+            <div className="h-2.5 bg-blue-200 rounded w-1/4 mb-2" />
+            <div className="space-y-1.5">
+              <div className="h-3 bg-blue-100 rounded w-full" />
+              <div className="h-3 bg-blue-100 rounded w-5/6" />
+            </div>
+          </div>
+        ) : null}
+
+        {/* Full abstract (collapsible) */}
         {article.abstract && (
           <div>
             <button
@@ -62,7 +112,7 @@ export function PubMedCard({ article, hlTerms = [] }: PubMedCardProps) {
               ) : (
                 <ChevronDown className="w-3.5 h-3.5" />
               )}
-              {abstractExpanded ? "Hide" : "Show"} abstract
+              {abstractExpanded ? "Hide" : "Show"} full abstract
             </button>
             {abstractExpanded && (
               <div className="mt-2 bg-slate-50 border border-slate-200 rounded-md px-3 py-2.5">

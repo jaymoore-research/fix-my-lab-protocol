@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   AlertTriangle,
   Info,
@@ -11,10 +13,11 @@ import {
   MinusCircle,
 } from "lucide-react";
 import type { ProtocolIssue, ProtocolOptimization, TextAnnotation } from "@/types/analysis";
-import { buildAnnotations, segmentText } from "@/lib/utils/textAnnotations";
+import { buildAnnotations } from "@/lib/utils/textAnnotations";
 
 interface AnnotatedProtocolProps {
   protocolText: string;
+  improvedText?: string;
   issues: ProtocolIssue[];
   optimizations: ProtocolOptimization[];
 }
@@ -71,62 +74,206 @@ function findIn(text: string, excerpt: string): number {
   return text.toLowerCase().indexOf(excerpt.toLowerCase());
 }
 
-/* ── Line-aware document rendering ───────────────────────────── */
+/* ── Text-node annotation processor ──────────────────────────── */
 
-type LineType = "blank" | "heading" | "step" | "bullet" | "text";
-
-interface DocLinePart {
-  text: string;
-  annotation?: IndexedAnnotation;
+interface ProcessCtx {
+  states: Record<number, AnnotationState>;
+  activeIdx: number | null;
+  allAnnotations: IndexedAnnotation[];
+  /** Maps originalIdx → the excerpt string as it appears in workingText */
+  docAnnotationExcerpts: Record<number, string>;
+  spanRefs: React.MutableRefObject<Map<number, HTMLElement>>;
+  cardRefs: React.MutableRefObject<Map<number, HTMLDivElement>>;
+  setActiveIdx: (idx: number | null) => void;
 }
 
-interface DocLine {
-  parts: DocLinePart[];
-  type: LineType;
-  rawText: string;
-}
+/**
+ * Search a plain text node for annotation excerpts and wrap matches in
+ * colored highlight spans. Annotations not present in this text node are
+ * skipped — they may appear in a sibling node or simply not match.
+ */
+function processText(text: string, ctx: ProcessCtx): React.ReactNode {
+  const matches: { start: number; end: number; originalIdx: number }[] = [];
 
-function detectLineType(text: string): LineType {
-  const t = text.trim();
-  if (!t) return "blank";
-  // Numbered step: "1.", "2)", "Step 1:", etc.
-  if (/^(\d+[\.\)]\s|\bstep\s*\d+)/i.test(t)) return "step";
-  // Bullet: -, *, •, –
-  if (/^[-*•–]\s/.test(t)) return "bullet";
-  // Heading: ALL CAPS short line, or short line ending with colon
-  if (
-    (t === t.toUpperCase() && t.length > 2 && /[A-Z]/.test(t)) ||
-    (t.endsWith(":") && t.length < 80 && !/^\d/.test(t))
-  )
-    return "heading";
-  return "text";
-}
-
-function buildDocLines(segs: { text: string; annotation?: unknown }[]): DocLine[] {
-  const lines: DocLine[] = [];
-  let currentParts: DocLinePart[] = [];
-
-  const pushLine = () => {
-    const rawText = currentParts.map((p) => p.text).join("");
-    lines.push({ parts: currentParts, type: detectLineType(rawText), rawText });
-    currentParts = [];
-  };
-
-  for (const seg of segs) {
-    const ann = seg.annotation as IndexedAnnotation | undefined;
-    const textParts = seg.text.split("\n");
-    textParts.forEach((part, i) => {
-      if (i > 0) pushLine();
-      if (part) currentParts.push({ text: part, annotation: ann });
-    });
+  for (const [idxStr, excerpt] of Object.entries(ctx.docAnnotationExcerpts)) {
+    if (!excerpt) continue;
+    const originalIdx = parseInt(idxStr, 10);
+    // Exact match first, case-insensitive fallback
+    let pos = text.indexOf(excerpt);
+    if (pos === -1) pos = text.toLowerCase().indexOf(excerpt.toLowerCase());
+    if (pos !== -1) {
+      matches.push({ start: pos, end: pos + excerpt.length, originalIdx });
+    }
   }
 
-  pushLine();
-  return lines;
+  if (matches.length === 0) return text;
+
+  // Sort by position; prefer lower originalIdx when positions tie
+  matches.sort((a, b) => a.start - b.start || a.originalIdx - b.originalIdx);
+
+  // Remove overlapping matches (keep first)
+  const filtered: typeof matches = [];
+  for (const m of matches) {
+    const last = filtered[filtered.length - 1];
+    if (!last || m.start >= last.end) filtered.push(m);
+  }
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+
+  for (const m of filtered) {
+    if (m.start > cursor) parts.push(text.slice(cursor, m.start));
+
+    const ann = ctx.allAnnotations[m.originalIdx];
+    if (ann) {
+      const annState = ctx.states[m.originalIdx] ?? "pending";
+      const isActive = ctx.activeIdx === m.originalIdx;
+      const colorClass = isActive
+        ? HIGHLIGHT_ACTIVE[ann.severity]
+        : annState === "accepted"
+        ? "bg-green-100 border-b-2 border-green-400"
+        : HIGHLIGHT[ann.severity];
+
+      parts.push(
+        <span
+          key={`ann-${m.originalIdx}`}
+          ref={(el) => {
+            if (el) ctx.spanRefs.current.set(m.originalIdx, el);
+            else ctx.spanRefs.current.delete(m.originalIdx);
+          }}
+          className={`relative rounded-sm px-0.5 cursor-pointer transition-colors ${colorClass}`}
+          onClick={() => {
+            const next = ctx.activeIdx === m.originalIdx ? null : m.originalIdx;
+            ctx.setActiveIdx(next);
+            if (next !== null) {
+              ctx.cardRefs.current
+                .get(next)
+                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              const next = ctx.activeIdx === m.originalIdx ? null : m.originalIdx;
+              ctx.setActiveIdx(next);
+              if (next !== null) {
+                ctx.cardRefs.current
+                  .get(next)
+                  ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }
+            }
+          }}
+        >
+          {text.slice(m.start, m.end)}
+          <sup
+            className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-bold leading-none ml-0.5 -translate-y-0.5 ${
+              annState === "accepted" ? "bg-green-500 text-white" : BADGE_COLOR[ann.severity]
+            }`}
+          >
+            {m.originalIdx + 1}
+          </sup>
+        </span>
+      );
+    }
+
+    cursor = m.end;
+  }
+
+  if (cursor < text.length) parts.push(text.slice(cursor));
+
+  if (parts.length === 1 && typeof parts[0] === "string") return parts[0];
+  return <>{parts}</>;
 }
 
-export function AnnotatedProtocol({ protocolText, issues, optimizations }: AnnotatedProtocolProps) {
-  const [workingText, setWorkingText] = useState(protocolText);
+function processChildren(children: React.ReactNode, ctx: ProcessCtx): React.ReactNode {
+  if (typeof children === "string") return processText(children, ctx);
+  if (Array.isArray(children)) {
+    return children.map((child, i) => {
+      if (typeof child === "string") {
+        const result = processText(child, ctx);
+        if (typeof result === "string") return result;
+        return <React.Fragment key={i}>{result}</React.Fragment>;
+      }
+      return child;
+    });
+  }
+  return children;
+}
+
+function buildMarkdownComponents(ctx: ProcessCtx) {
+  const proc = (c: React.ReactNode) => processChildren(c, ctx);
+  return {
+    h1: ({ children }: { children?: React.ReactNode }) => (
+      <h1 className="text-xl font-bold text-slate-900 border-b border-slate-200 pb-2 mb-4 mt-2 font-sans">
+        {proc(children)}
+      </h1>
+    ),
+    h2: ({ children }: { children?: React.ReactNode }) => (
+      <h2 className="text-lg font-semibold text-slate-800 mt-7 mb-3 font-sans">{proc(children)}</h2>
+    ),
+    h3: ({ children }: { children?: React.ReactNode }) => (
+      <h3 className="text-base font-semibold text-slate-800 mt-5 mb-2 font-sans">{proc(children)}</h3>
+    ),
+    p: ({ children }: { children?: React.ReactNode }) => (
+      <p className="my-2 leading-7">{proc(children)}</p>
+    ),
+    ul: ({ children }: { children?: React.ReactNode }) => (
+      <ul className="my-2 ml-5 list-disc space-y-1 marker:text-slate-400">{children}</ul>
+    ),
+    ol: ({ children }: { children?: React.ReactNode }) => (
+      <ol className="my-2 ml-5 list-decimal space-y-1 marker:text-slate-500 marker:font-semibold">
+        {children}
+      </ol>
+    ),
+    li: ({ children }: { children?: React.ReactNode }) => (
+      <li className="pl-1 leading-7">{proc(children)}</li>
+    ),
+    strong: ({ children }: { children?: React.ReactNode }) => (
+      <strong className="font-semibold text-slate-900">{proc(children)}</strong>
+    ),
+    em: ({ children }: { children?: React.ReactNode }) => (
+      <em className="italic text-slate-600">{proc(children)}</em>
+    ),
+    table: ({ children }: { children?: React.ReactNode }) => (
+      <div className="my-4 overflow-x-auto rounded-lg border border-slate-200">
+        <table className="w-full text-sm">{children}</table>
+      </div>
+    ),
+    thead: ({ children }: { children?: React.ReactNode }) => (
+      <thead className="bg-slate-50 border-b border-slate-200">{children}</thead>
+    ),
+    th: ({ children }: { children?: React.ReactNode }) => (
+      <th className="px-3 py-2 text-left font-semibold text-slate-700 text-xs uppercase tracking-wider font-sans">
+        {proc(children)}
+      </th>
+    ),
+    td: ({ children }: { children?: React.ReactNode }) => (
+      <td className="px-3 py-2 border-b border-slate-100 text-slate-600">{proc(children)}</td>
+    ),
+    hr: () => <hr className="my-6 border-slate-200" />,
+    blockquote: ({ children }: { children?: React.ReactNode }) => (
+      <blockquote className="my-3 border-l-4 border-blue-300 bg-blue-50 pl-4 py-2 text-slate-600 italic rounded-r">
+        {children}
+      </blockquote>
+    ),
+    code: ({ children }: { children?: React.ReactNode }) => (
+      <code className="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded text-[13px] font-mono">
+        {children}
+      </code>
+    ),
+  };
+}
+
+/* ── Component ────────────────────────────────────────────────── */
+
+export function AnnotatedProtocol({
+  protocolText,
+  improvedText,
+  issues,
+  optimizations,
+}: AnnotatedProtocolProps) {
+  const [workingText, setWorkingText] = useState(improvedText ?? protocolText);
   const [states, setStates] = useState<Record<number, AnnotationState>>({});
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
@@ -134,13 +281,13 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
   const spanRefs = useRef<Map<number, HTMLElement>>(new Map());
   const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
-  // Reset when a new protocol is loaded
+  // Reset when a new protocol or improved text is loaded
   useEffect(() => {
-    setWorkingText(protocolText);
+    setWorkingText(improvedText ?? protocolText);
     setStates({});
     setActiveIdx(null);
     spanRefs.current.clear();
-  }, [protocolText]);
+  }, [protocolText, improvedText]);
 
   // ── Sidebar source: computed once from original text ──────────
   const allAnnotations = useMemo<IndexedAnnotation[]>(
@@ -152,7 +299,7 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
     [protocolText, issues, optimizations]
   );
 
-  // Stable excerpts keyed by originalIdx (text in the ORIGINAL protocol for each annotation)
+  // Stable excerpts keyed by originalIdx (text in the ORIGINAL protocol)
   const excerpts = useMemo<Record<number, string>>(
     () =>
       Object.fromEntries(
@@ -179,10 +326,16 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
       .filter((ann): ann is IndexedAnnotation => ann !== null);
   }, [allAnnotations, workingText, states, excerpts]);
 
-  // ── Segments for rendering the document text ─────────────────
-  const segments = useMemo(
-    () => segmentText(workingText, docAnnotations),
-    [workingText, docAnnotations]
+  // ── Excerpt strings from workingText (passed to text-node processor) ──
+  const docAnnotationExcerpts = useMemo<Record<number, string>>(
+    () =>
+      Object.fromEntries(
+        docAnnotations.map((ann) => [
+          ann.originalIdx,
+          workingText.slice(ann.startIndex, ann.endIndex),
+        ])
+      ),
+    [docAnnotations, workingText]
   );
 
   // ── Accept handler ────────────────────────────────────────────
@@ -210,23 +363,27 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
   // ── Scroll document to annotation span ────────────────────────
   const scrollDocToAnnotation = (originalIdx: number) => {
     const span = spanRefs.current.get(originalIdx);
-    const doc = docRef.current;
-    if (!span || !doc) return;
-    const docRect = doc.getBoundingClientRect();
-    const spanRect = span.getBoundingClientRect();
-    doc.scrollTo({
-      top: doc.scrollTop + spanRect.top - docRect.top - 120,
-      behavior: "smooth",
-    });
+    if (!span) return;
+    // scrollIntoView handles both: scrolls the page to reveal the doc pane
+    // and scrolls within the overflow container to show the span
+    span.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  // ── Scroll sidebar card into view ─────────────────────────────
-  const scrollSidebarToCard = (originalIdx: number) => {
-    cardRefs.current.get(originalIdx)?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
-  };
+  // ── Markdown components (rebuilt when annotation state changes) ──
+  const markdownComponents = useMemo(
+    () =>
+      buildMarkdownComponents({
+        states,
+        activeIdx,
+        allAnnotations,
+        docAnnotationExcerpts,
+        spanRefs,
+        cardRefs,
+        setActiveIdx,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [states, activeIdx, allAnnotations, docAnnotationExcerpts]
+  );
 
   /* ── Counts for status bar ────────────────────────────────────── */
   const pendingCount = allAnnotations.filter(
@@ -309,119 +466,9 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
               ref={docRef}
               className="px-10 py-10 max-h-[70vh] overflow-y-auto font-serif text-[15px] leading-[1.9] text-slate-700"
             >
-              {buildDocLines(segments).map((line, li) => {
-                /* Blank line → vertical gap */
-                if (line.type === "blank") {
-                  return <div key={li} className="h-3" />;
-                }
-
-                /* Render inline parts (plain or annotated) */
-                const inlineParts = line.parts.map((part, pi) => {
-                  if (!part.annotation) {
-                    return <React.Fragment key={pi}>{part.text}</React.Fragment>;
-                  }
-
-                  const ann = part.annotation;
-                  const { originalIdx } = ann;
-                  const annState = states[originalIdx] ?? "pending";
-                  const isActive = activeIdx === originalIdx;
-                  const colorClass = isActive
-                    ? HIGHLIGHT_ACTIVE[ann.severity]
-                    : annState === "accepted"
-                    ? "bg-green-100 border-b-2 border-green-400"
-                    : HIGHLIGHT[ann.severity];
-
-                  return (
-                    <span
-                      key={pi}
-                      ref={(el) => {
-                        if (el) spanRefs.current.set(originalIdx, el);
-                        else spanRefs.current.delete(originalIdx);
-                      }}
-                      className={`relative rounded-sm px-0.5 cursor-pointer transition-colors ${colorClass}`}
-                      onClick={() => {
-                        const next = activeIdx === originalIdx ? null : originalIdx;
-                        setActiveIdx(next);
-                        if (next !== null) scrollSidebarToCard(next);
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          const next = activeIdx === originalIdx ? null : originalIdx;
-                          setActiveIdx(next);
-                          if (next !== null) scrollSidebarToCard(next);
-                        }
-                      }}
-                    >
-                      {part.text}
-                      <sup
-                        className={`inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-bold leading-none ml-0.5 -translate-y-0.5 ${
-                          annState === "accepted" ? "bg-green-500 text-white" : BADGE_COLOR[ann.severity]
-                        }`}
-                      >
-                        {originalIdx + 1}
-                      </sup>
-                    </span>
-                  );
-                });
-
-                /* Heading */
-                if (line.type === "heading") {
-                  return (
-                    <div
-                      key={li}
-                      className="text-base font-bold text-slate-900 mt-7 mb-2 font-sans tracking-wide border-b border-slate-200 pb-1"
-                    >
-                      {inlineParts}
-                    </div>
-                  );
-                }
-
-                /* Numbered step — strip leading "N." or "N)" prefix from first plain part */
-                if (line.type === "step") {
-                  const stepNum = (line.rawText.match(/^(\d+)/) || [])[1] ?? "·";
-                  const strippedParts = inlineParts.map((node, pi) => {
-                    if (pi === 0 && line.parts[0] && !line.parts[0].annotation) {
-                      const stripped = line.parts[0].text.replace(/^\d+[\.\)]\s*/, "");
-                      return <React.Fragment key={pi}>{stripped}</React.Fragment>;
-                    }
-                    return node;
-                  });
-                  return (
-                    <div key={li} className="flex items-baseline gap-3 my-1.5">
-                      <span className="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold flex items-center justify-center font-sans leading-none">
-                        {stepNum}
-                      </span>
-                      <span className="flex-1">{strippedParts}</span>
-                    </div>
-                  );
-                }
-
-                /* Bullet — strip leading "- " or "* " from first plain part */
-                if (line.type === "bullet") {
-                  const strippedBullet = inlineParts.map((node, pi) => {
-                    if (pi === 0 && line.parts[0] && !line.parts[0].annotation) {
-                      const stripped = line.parts[0].text.replace(/^[-*•–]\s*/, "");
-                      return <React.Fragment key={pi}>{stripped}</React.Fragment>;
-                    }
-                    return node;
-                  });
-                  return (
-                    <div key={li} className="flex items-baseline gap-2 my-1 ml-4">
-                      <span className="text-slate-400 flex-shrink-0 text-sm leading-none">•</span>
-                      <span>{strippedBullet}</span>
-                    </div>
-                  );
-                }
-
-                /* Plain text paragraph line */
-                return (
-                  <div key={li} className="my-0.5">
-                    {inlineParts}
-                  </div>
-                );
-              })}
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                {workingText}
+              </ReactMarkdown>
             </div>
           </div>
         </div>
@@ -434,7 +481,6 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
             const isActive = activeIdx === originalIdx;
             const originalExcerpt = excerpts[originalIdx];
 
-            // For the diff: find the replacement from the working doc annotation
             const docAnn = docAnnotations.find((d) => d.originalIdx === originalIdx);
             const currentText = docAnn
               ? workingText.slice(docAnn.startIndex, docAnn.endIndex)
@@ -551,8 +597,6 @@ export function AnnotatedProtocol({ protocolText, issues, optimizations }: Annot
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        // For accepted+replaced, we can't easily un-replace the text.
-                        // Just reset the visual state.
                         setStates((prev) => {
                           const next = { ...prev };
                           delete next[originalIdx];

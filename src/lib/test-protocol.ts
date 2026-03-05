@@ -2,542 +2,663 @@ import type { AnalysisResult } from "@/types/analysis";
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
 
-export const PROBE_SEQ_V4_TEXT = "Probe-Seq \n\nProtocol from Amamoto et al, 2020.\n\n\n\nReagents\n\nUltraPure Water (Thermo Fisher Scientific, catalog number: 10977015 ). Store at RT\n\n10x PBS (Thermo Fisher Scientific, catalog number: AM9624 ). Store at RT \n\nBSA (MilliporeSigma, catalog number: A9418 ). Store at 4 °C \n\n20x SSC (Thermo Fisher Scientific, catalog number: 15557044 ). Store at RT \n\nDeionized formamide (MilliporeSigma, catalog number: S4117 ). \n\nAliquot and store at -20 °C. Do not thaw and refreeze.\n\nDextran sulfate sodium salt (MilliporeSigma, catalog number: D8906 ). Store powder at 4 °C\n\nTo make a 50% solution, dissolve 5 g of powdered dextran sulfate in 8 ml of UltraPure water overnight, then bring total volume to 10 ml. Store 50% dextran sulfate at -20 °C \n\nRNasin Plus (Promega, catalog number: N2615 ). Store at -20 °C\n\n\n\nEquipment\n\nHybridization oven\n\nCentrifuge\n\nFACS machine\n\nThermal cycler\n\n5 ml round-bottom polysterene test tube with 35 µm cell strainer cap (Corning, catalog number: 352235 ). Store at RT. (i.e. FACS cell strainer tube)\n\n\n\nAim: To label and isolate specific cell populations using SABER-FISH for RNA markers and FACS, respectively, for subsequent profiling.\n\n\n\nProtocol\n\nProbe-Seq Day 1 (following nuclei isolation)\n\nPrepare all solutions\n\nEnsure RNasin is added to all solutions: Add 1 µl of RNasin Plus for every 1 ml of every solution used. Incubate for at least 10 min with the RNasin before use.\n\n40% wHyb (warm 500 µl per sample) and Probe Mix should be warmed to 43 °C. \n\nMake Probe mix fresh from stored (-20°C) probe set + Hyb1. \n\nPer pellet: \n\n500 µl 40% wHyb, 0.5 µl RNasin.\n\n100 µl Probe mix, 0.1 µl RNasin.\n\n\n\n40% wHyb20x SSC                                      2.5 mlUltraPure Water                          12.5 mlDeionized formamide                  10 mlTotal Volume                               25 mlStore at -20 °C. This solution should not freeze at -20 °C.500 µl for each pellet (50 experiments) Note: Compared to the original SABER-FISH paper (Kishi et al., 2019), these solutions do not contain Tween-20. This is because we have found that Tween-20 causes clumping in dissociated cells. \n\nHyb120x SSC                       \t1 mlUltraPure Water             \t1 ml\tDeionized formamide     \t4 ml\t50% Dextran sulfate       \t2 mlTotal Volume                   \t8 mlStore aliquots of 120 µl at -20 °C. This solution should not freeze at -20 °C \n\nProbe MixHyb1                               \t96 µlPurified Probe set          \t1 µgUltraPure Water              \tup to 120 µlPre-warm to 43 °C before use100 µl for each pelletNotes:\n\nIncreasing the amount of purified probe set to 2 µg has shown to increase fluorescence intensity. It is unclear if, with 2 µg, a point of saturation has been achieved. Therefore, more probe set may improve fluorescence intensity. \n\nThe total volume of purified probe sets cannot exceed 24 µl.\n\n\n\nProbe Hybridization (~1 h)\n\nRemove supernatant. Add 500 µl of pre-warmed (43 °C) 40% wHyb. Resuspend. Incubate for at least 30 min at 43 °C in the oven (or water bath but this was not tested).\n\nCell pellet becomes transparent.\n\nSpin 2,000 x g for 5 min at RT.\n\nWhen changing liquids, it is critical to perform every step quickly to minimize change in temperature. Ideally, the oven and the centrifuge are close together. \n\nRemove supernatant. Add 100 µl of pre-warmed (43 °C) Probe Mix. Incubate for at least 16 h (16-24 h) at 43 °C in the oven.\n\n\n\nProbe-Seq Day 2 \n\nPrepare all solutions\n\nEnsure RNasin is added to all solutions.\n\n30 min before starting, warm the 40% wHyb (1 ml/sample) and 2x SSC (1 ml/sample) to 43 °C. \n\nAnother oven should be set to 37 °C for the fluorescent oligo hybridization and washes. Warm the Fluorescent Oligo Mix and PBS (1.5 ml/sample) to 37 °C.\n\nPer sample:\n\nMake Fluorescent oligo mix fresh?\n\nPre-warm to 43°C: (1 µl RNasin) 1 ml 40% wHyb, (1 µl RNasin) 1 ml 2x SSC\n\nPre-warm to 37°C: (1.5 µl RNasin) 1.5 ml PBS, (0.1 µl RNasin) 100 µl Fluorescent oligo mix\n\n\n\n40% wHyb (from Day 1)\n\nFluorescent Oligo MixPBS                                                     100 µl10 µM Fluorescent oligo                      2 µl (each)Pre-warm to 37 °C before use\n\n\n\nFACS Collection Solution (1% BSA/PBS)BSA                                       10 mgPBS                                       1,000 µl Total Volume                         1,000 µlMake fresh before experiment 500 µl per population in collection tube.\n\n\n\nFluorescent oligo hybridization (~2 h)\n\nAdd 500 µl of pre-warmed (43 °C) 40% wHyb. Spin 2,000 x g for 5 min at RT.\n\nThe pellet might become transparent after incubation in the 40% wHyb.\n\nRemove supernatant. Add 500 µl of pre-warmed (43 °C) 40% wHyb. Incubate for 15 min at 43 °C.\n\nSpin 2,000 x g for 5 min at RT.\n\nRemove supernatant. Add 1 ml of pre-warmed (43 °C) 2x SSC. Incubate for 5 min at 43 °C.\n\nSpin 2,000 x g for 5 min at RT.\n\nRemove supernatant. Add 500 µl of pre-warmed (37 °C) PBS.\n\nSpin 2,000 x g for 5 min at RT.\n\nRemove supernatant. Add 100 µl of pre-warmed (37 °C) Fluorescent Oligo Mix. Incubate for 10 min at 37 °C.\n\nAdd 500 µl of pre-warmed (37 °C) PBS. Spin 2,000 x g for 5 min at RT.\n\nRemove supernatant. Add 500 µl of pre-warmed (37 °C) PBS. Incubate for 5 min at 37 °C.\n\nSpin 2,000 x g for 5 min at RT.\n\nBefore resuspending, pipette up and down with FACS Collection Solution (BSA/PBS) to coat the inside of the pipette tip with BSA to help minimize cells sticking inside the pipette tip.\n\nTrue positive check: proceed to immunostaining with NeuN.\n\n\n\nResuspend in 500-1,000 µl of PBS depending on the number of cells. Keep tubes on ice.\n\nFilter into FACS cell strainer tube and proceed to FACS.\n\nFor FACS, prepare microcentrifuge tubes with 500 µl of FACS Collection Solution per population.\n\n\n\nFACS (~30 min for 1 million cells)\n\nGate the 2N single cell peak first based on Hoechst histogram. Make sure to NOT include doublets. You can also gate based on FSC/SSC for cells vs. debris, but this step is likely unnecessary as debris will be negative for Hoechst. \n\nGate using a 2D plot (one axis being the fluorescent channel of interest and another axis that is empty) with appropriate wavelengths to identify the population of interest. The negative population will likely run diagonal. The positive population will be left- or right-shifted compared to the diagonal events (i.e., the Vsx2+ cells). Often, the separation will not be as obvious as GFP or well characterized cell surface markers. Thus, it’s a good idea to run a negative control (fluorescent oligo only control). \n\nFACS isolated cells are sorted into FACS Collection Solution in a microcentrifuge tube (start with 500 µl per population already in the tube) and kept at 4 °C. Proceed immediately.\n\n";
+export const TEST_PROTOCOL_TEXT = "By: H M Arif Ullah, PhD student\n\nRNA extraction protocol\n\nTissue or cell suspension keep in RT 5 min\n\nAdd chloroform 200 uL > vortex > leave at RT 15 min\n\nCentrifuge at 12000 rpm, 15 min at 4C\n\nCollect the supernatant (upper phase) in e-tube\n\nMixing with isopropyl alcohol (2-propanol) 500 uL > vortex\n\nLeave at RT 10 min (optional)\n\nCentrifuge at 12000 rpm, 10 min at 4C\n\nRemove the supernatant and keep RNA pellet(bottom part, white color)\n\nWash the residue (RNA pellet) with 75% EtOH 1 mL > vortex\n\nCentrifuge at 7500 rpm, 5 min at 4C > remove the EtOH\n\nAir dry for 3-5 min > add 20 uL RNAse water\n\n Heat at 60C for 10 min > taking 2 uL sample measure RNA concentration\n\n RNA sample keep at -70C\n\n\n\n";
 
-export const PROBE_SEQ_V4_ANALYSIS: AnalysisResult = {
-  "protocolTitle": "Probe-Seq: SABER-FISH RNA Labeling and FACS Isolation",
-  "summary": "A protocol for labeling and isolating specific cell populations using SABER-FISH for RNA markers followed by fluorescence-activated cell sorting (FACS) for subsequent cellular profiling.",
+export const TEST_PROTOCOL_ANALYSIS: AnalysisResult = {
+  "protocolTitle": "TRIzol-based RNA Extraction Protocol",
+  "summary": "A basic single-phase phenol-chloroform (TRIzol-type) RNA extraction protocol for tissue or cell suspensions. The protocol involves phase separation with chloroform, RNA precipitation with isopropanol, ethanol washing, and resuspension in RNase-free water. The protocol appears to assume the use of TRIzol or similar guanidinium thiocyanate-phenol reagent but critically omits the initial lysis/homogenization step and reagent details.",
   "steps": [
     {
       "number": 1,
-      "description": "Prepare hybridization solutions (40% wHyb, Hyb1, Probe Mix) with RNasin and warm to 43°C",
-      "duration": "10 min minimum incubation with RNasin",
-      "temperature": "43°C",
+      "description": "Keep tissue or cell suspension at room temperature for 5 minutes (implied: after addition of TRIzol or similar lysis reagent)",
+      "duration": "5 min",
+      "temperature": "RT",
       "reagents": [
-        "40% wHyb",
-        "Hyb1",
-        "Probe Mix",
-        "RNasin Plus",
-        "20x SSC",
-        "UltraPure Water",
-        "Deionized formamide",
-        "50% Dextran sulfate",
-        "Purified Probe set"
+        "TRIzol or guanidinium thiocyanate-phenol reagent (implied)"
       ]
     },
     {
       "number": 2,
-      "description": "Initial probe hybridization - resuspend cell pellet in pre-warmed 40% wHyb",
-      "duration": "30 min minimum",
-      "temperature": "43°C",
+      "description": "Add 200 µL chloroform, vortex, and leave at room temperature for 15 minutes",
+      "duration": "15 min",
+      "temperature": "RT",
       "reagents": [
-        "40% wHyb"
+        "Chloroform (200 µL)"
       ]
     },
     {
       "number": 3,
-      "description": "Centrifuge and add Probe Mix for overnight hybridization",
-      "duration": "16-24 hours",
-      "temperature": "43°C",
-      "reagents": [
-        "Probe Mix"
-      ]
+      "description": "Centrifuge at 12,000 rpm for 15 minutes at 4°C",
+      "duration": "15 min",
+      "temperature": "4°C",
+      "reagents": []
     },
     {
       "number": 4,
-      "description": "Prepare fluorescent oligo solutions and warm ovens (Day 2)",
-      "duration": "30 min",
-      "temperature": "43°C and 37°C",
-      "reagents": [
-        "40% wHyb",
-        "2x SSC",
-        "Fluorescent Oligo Mix",
-        "PBS",
-        "RNasin Plus"
-      ]
+      "description": "Collect the supernatant (upper aqueous phase) into a new microcentrifuge tube",
+      "reagents": []
     },
     {
       "number": 5,
-      "description": "Fluorescent oligo hybridization with sequential washes",
-      "duration": "~2 hours",
-      "temperature": "43°C then 37°C",
+      "description": "Mix collected aqueous phase with 500 µL isopropyl alcohol (2-propanol) and vortex",
       "reagents": [
-        "40% wHyb",
-        "2x SSC",
-        "PBS",
-        "Fluorescent Oligo Mix",
-        "10 µM Fluorescent oligo"
+        "Isopropyl alcohol / 2-propanol (500 µL)"
       ]
     },
     {
       "number": 6,
-      "description": "Prepare cells for FACS - resuspend and filter",
-      "temperature": "4°C (on ice)",
-      "reagents": [
-        "PBS",
-        "FACS Collection Solution"
-      ]
+      "description": "Leave at room temperature for 10 minutes (optional)",
+      "duration": "10 min (optional)",
+      "temperature": "RT",
+      "reagents": []
     },
     {
       "number": 7,
-      "description": "FACS sorting and collection",
-      "duration": "~30 min for 1 million cells",
+      "description": "Centrifuge at 12,000 rpm for 10 minutes at 4°C",
+      "duration": "10 min",
       "temperature": "4°C",
+      "reagents": []
+    },
+    {
+      "number": 8,
+      "description": "Remove the supernatant carefully and keep the RNA pellet (bottom, white color)",
+      "reagents": []
+    },
+    {
+      "number": 9,
+      "description": "Wash the RNA pellet with 1 mL of 75% ethanol and vortex",
       "reagents": [
-        "FACS Collection Solution"
+        "75% Ethanol (1 mL)"
       ]
+    },
+    {
+      "number": 10,
+      "description": "Centrifuge at 7,500 rpm for 5 minutes at 4°C, then remove the ethanol",
+      "duration": "5 min",
+      "temperature": "4°C",
+      "reagents": []
+    },
+    {
+      "number": 11,
+      "description": "Air dry the pellet for 3-5 minutes, then add 20 µL RNase-free water",
+      "duration": "3-5 min",
+      "temperature": "RT",
+      "reagents": [
+        "RNase-free water (20 µL)"
+      ]
+    },
+    {
+      "number": 12,
+      "description": "Heat at 60°C for 10 minutes to dissolve RNA, then take 2 µL sample to measure RNA concentration",
+      "duration": "10 min",
+      "temperature": "60°C",
+      "reagents": []
+    },
+    {
+      "number": 13,
+      "description": "Store RNA sample at -70°C",
+      "temperature": "-70°C",
+      "reagents": []
     }
   ],
   "issues": [
     {
       "severity": "critical",
-      "step": 1,
-      "description": "Missing 2x SSC buffer preparation recipe despite being used in Day 2",
-      "suggestion": "Add recipe for 2x SSC buffer preparation from 20x SSC stock",
-      "excerpt": "2x SSC (1 ml/sample) to 43 °C",
-      "replacement": "2x SSC (prepare by diluting 20x SSC stock 1:10 with UltraPure Water, 1 ml/sample) to 43 °C"
+      "description": "The initial lysis/homogenization step with TRIzol (or equivalent phenol-guanidinium reagent) is completely missing. Without this step, the protocol cannot be performed. Typically 1 mL TRIzol is added per 50-100 mg tissue or per 5-10 × 10^6 cells, followed by homogenization.",
+      "suggestion": "Add a complete Step 0: 'Homogenize tissue in 1 mL TRIzol reagent (or lyse cell pellet in 1 mL TRIzol by pipetting up and down) and incubate at RT for 5 minutes to ensure complete dissociation of nucleoprotein complexes.'",
+      "excerpt": "Tissue or cell suspension keep in RT 5 min",
+      "replacement": "Homogenize tissue in 1 mL TRIzol reagent (or lyse cells by pipetting in 1 mL TRIzol). Incubate at RT for 5 min."
+    },
+    {
+      "severity": "critical",
+      "step": 2,
+      "description": "The RT incubation after chloroform addition is listed as 15 minutes, which is excessively long. The standard TRIzol protocol calls for only 2-3 minutes at RT. Extended incubation may lead to protein contamination of the aqueous phase.",
+      "suggestion": "Reduce incubation time to 2-3 minutes at room temperature after chloroform addition, as per the manufacturer's protocol.",
+      "excerpt": "leave at RT 15 min",
+      "replacement": "leave at RT for 2-3 min"
+    },
+    {
+      "severity": "critical",
+      "step": 3,
+      "description": "Centrifuge speed is given in rpm rather than relative centrifugal force (× g / RCF). 12,000 rpm can correspond to vastly different g-forces depending on rotor type. The standard TRIzol protocol specifies 12,000 × g.",
+      "suggestion": "Specify centrifugal force as 12,000 × g (RCF) instead of rpm, or specify the rotor used. For most microcentrifuges, 12,000 × g ≈ 12,000-13,000 rpm, but this should be explicitly stated.",
+      "excerpt": "12000 rpm, 15 min at 4C",
+      "replacement": "12,000 × g, 15 min at 4°C"
     },
     {
       "severity": "warning",
-      "step": 4,
-      "description": "Unclear instruction about making fluorescent oligo mix fresh",
-      "suggestion": "Clarify whether fluorescent oligo mix should be made fresh and provide reasoning",
-      "excerpt": "Make Fluorescent oligo mix fresh?",
-      "replacement": "Make Fluorescent oligo mix fresh to ensure optimal fluorescence intensity"
+      "step": 9,
+      "description": "Vortexing the RNA pellet during the ethanol wash is too aggressive and may shear the RNA or dislodge/fragment the pellet. The standard protocol recommends gently inverting the tube or flicking it to wash the pellet.",
+      "suggestion": "Replace vortexing with gentle inversion of the tube (4-6 times) or brief flicking to dislodge the pellet.",
+      "excerpt": "75% EtOH 1 mL > vortex",
+      "replacement": "75% EtOH 1 mL > gently invert tube 4-6 times"
     },
     {
       "severity": "warning",
-      "step": 5,
-      "description": "Vague timing for some incubation steps",
-      "suggestion": "Specify exact timing for all incubation steps",
-      "excerpt": "Incubate for 5 min at 43 °C",
-      "replacement": "Incubate for exactly 5 min at 43 °C"
+      "step": 10,
+      "description": "The centrifugation speed for the wash step is given as 7,500 rpm. The standard TRIzol protocol specifies 7,500 × g for 5 min at 4°C. Same rpm vs. × g issue as above.",
+      "suggestion": "Specify as 7,500 × g instead of rpm.",
+      "excerpt": "7500 rpm, 5 min at 4C",
+      "replacement": "7,500 × g, 5 min at 4°C"
     },
     {
-      "severity": "info",
-      "step": 7,
-      "description": "Missing negative control details",
-      "suggestion": "Provide more specific guidance on negative control preparation and expected results",
-      "excerpt": "it's a good idea to run a negative control (fluorescent oligo only control)",
-      "replacement": "Include a negative control sample processed identically but with fluorescent oligo only (no probe set) to establish background fluorescence baseline"
+      "severity": "warning",
+      "step": 11,
+      "description": "The protocol says 'RNAse water' which is ambiguous and likely a typo. It should be 'RNase-free water' (nuclease-free water). Using water containing RNase would destroy the RNA.",
+      "suggestion": "Correct to 'RNase-free water' (DEPC-treated or nuclease-free water).",
+      "excerpt": "add 20 uL RNAse water",
+      "replacement": "add 20 µL RNase-free (nuclease-free) water"
+    },
+    {
+      "severity": "warning",
+      "step": 12,
+      "description": "Heating RNA at 60°C for 10 minutes is higher than recommended for dissolution. The standard recommendation is 55-60°C for 10-15 minutes, but prolonged heating at 60°C can degrade RNA. Consider 55°C or reducing time.",
+      "suggestion": "Use 55-60°C for 10 minutes, or pipette gently at 55°C to facilitate dissolution without thermal degradation.",
+      "excerpt": "Heat at 60C for 10 min",
+      "replacement": "Heat at 55-60°C for 10 min (pipette gently to dissolve)"
     },
     {
       "severity": "warning",
       "step": 6,
-      "description": "Safety consideration for BSA pipette coating not clearly emphasized",
-      "suggestion": "Add this as a critical step to prevent cell loss",
-      "excerpt": "pipette up and down with FACS Collection Solution (BSA/PBS) to coat the inside of the pipette tip",
-      "replacement": "**Critical**: Pre-coat pipette tips by pipetting FACS Collection Solution (BSA/PBS) up and down several times before cell handling to prevent cell adhesion and loss"
+      "description": "Marking the isopropanol incubation as 'optional' is misleading. For low-abundance RNA samples, this incubation step (or even overnight at -20°C) significantly improves yield. It should be recommended rather than marked optional.",
+      "suggestion": "Recommend the 10-minute incubation as standard practice. For low-yield samples, extend to overnight at -20°C.",
+      "excerpt": "Leave at RT 10 min (optional)",
+      "replacement": "Leave at RT for 10 min (recommended; for low-yield samples, incubate overnight at -20°C)"
+    },
+    {
+      "severity": "warning",
+      "description": "No mention of DNase treatment. Genomic DNA contamination is a common issue with TRIzol extraction, especially for downstream RT-qPCR applications.",
+      "suggestion": "Add an optional on-column or in-solution DNase I treatment step, or note that DNase treatment may be required depending on downstream application."
+    },
+    {
+      "severity": "info",
+      "description": "The protocol does not specify volumes of TRIzol relative to tissue/cell amounts, nor does it mention the starting material quantity, making it difficult to reproduce.",
+      "suggestion": "Specify starting material amounts (e.g., 50-100 mg tissue, or 5-10 × 10^6 cells) and corresponding TRIzol volume (typically 1 mL)."
+    },
+    {
+      "severity": "info",
+      "description": "No mention of working in an RNase-free environment, using gloves, or cleaning surfaces with RNaseZap or similar decontaminant.",
+      "suggestion": "Add a note at the beginning about maintaining an RNase-free environment: clean workspace, wear gloves, use RNase decontaminant spray, and use certified RNase-free consumables."
+    },
+    {
+      "severity": "info",
+      "description": "No quality assessment step is mentioned (e.g., A260/A280 ratio, A260/A230 ratio, or gel electrophoresis for RNA integrity).",
+      "suggestion": "Add RNA quality assessment: measure A260/A280 (expect ~2.0) and A260/A230 (expect 2.0-2.2) ratios, and optionally run on agarose gel or Bioanalyzer to assess integrity."
+    },
+    {
+      "severity": "info",
+      "step": 9,
+      "description": "Only a single ethanol wash is performed. A second wash can improve purity, especially for downstream applications sensitive to salt or phenol contamination.",
+      "suggestion": "Consider adding a second wash step with 75% ethanol to improve RNA purity."
     }
   ],
   "optimizations": [
     {
-      "step": 1,
-      "description": "Consider increasing probe concentration based on author's note",
-      "impact": "May improve fluorescence intensity and signal-to-noise ratio",
-      "excerpt": "Increasing the amount of purified probe set to 2 µg has shown to increase fluorescence intensity",
-      "replacement": "Use 2 µg purified probe set per sample (or test higher concentrations up to the 24 µl volume limit) to maximize fluorescence intensity"
+      "step": 6,
+      "description": "For improved RNA yield, especially from low-abundance samples, incubate the isopropanol-RNA mixture at -20°C for 30 min to overnight instead of RT for 10 min.",
+      "impact": "Can increase RNA yield by 20-50% for low-abundance samples; particularly beneficial for small tissue biopsies or limited cell numbers.",
+      "excerpt": "Leave at RT 10 min (optional)",
+      "replacement": "Incubate at -20°C for at least 30 min (or overnight for maximum yield)"
+    },
+    {
+      "step": 9,
+      "description": "Perform two sequential 75% ethanol washes instead of one to remove residual guanidinium salts and phenol, which can inhibit downstream enzymatic reactions.",
+      "impact": "Improved RNA purity (higher A260/A230 ratios), better performance in RT-PCR and sequencing applications.",
+      "excerpt": "Wash the residue (RNA pellet) with 75% EtOH 1 mL",
+      "replacement": "Wash the RNA pellet twice with 1 mL 75% EtOH (prepared with RNase-free water)"
+    },
+    {
+      "step": 11,
+      "description": "Adjust the air-drying time carefully. Over-drying (>5 min) makes the pellet very difficult to resuspend. Under-drying leaves residual ethanol that inhibits downstream reactions. Dry until the pellet transitions from glossy/translucent to matte but not completely opaque/cracked.",
+      "impact": "Prevents both ethanol carryover (inhibits enzymes) and over-drying (reduces solubility), improving RNA recovery and quality.",
+      "excerpt": "Air dry for 3-5 min",
+      "replacement": "Air dry for 3-5 min (until pellet appears translucent/matte but not cracked; do not over-dry)"
     },
     {
       "step": 5,
-      "description": "Add quality control checkpoint",
-      "impact": "Allows troubleshooting before proceeding to expensive FACS step",
-      "excerpt": "True positive check: proceed to immunostaining with NeuN",
-      "replacement": "**Quality Control Checkpoint**: Perform true positive check by immunostaining a small aliquot with NeuN or examine fluorescence under microscope before proceeding to FACS"
+      "description": "Avoid vigorous vortexing after adding isopropanol. Instead, mix by gentle inversion 8-10 times to prevent RNA shearing.",
+      "impact": "Preserves RNA integrity, especially for long transcripts; reduces risk of mechanical degradation.",
+      "excerpt": "Mixing with isopropyl alcohol (2-propanol) 500 uL > vortex",
+      "replacement": "Add 500 µL isopropanol, mix by gentle inversion 8-10 times"
     },
     {
-      "step": 7,
-      "description": "Provide more specific gating strategy guidance",
-      "impact": "Improves reproducibility and success rate of cell sorting",
-      "excerpt": "Gate using a 2D plot (one axis being the fluorescent channel of interest and another axis that is empty)",
-      "replacement": "Gate using a 2D plot with fluorescent channel of interest on x-axis and SSC-A or an empty channel on y-axis. Set gates based on negative control to distinguish true positive from autofluorescence"
+      "description": "Add a DNase I treatment step after RNA extraction (either in-solution using commercial DNase I + subsequent heat inactivation, or via column-based cleanup) for applications requiring DNA-free RNA.",
+      "impact": "Eliminates genomic DNA contamination, critical for RT-qPCR accuracy and RNA-seq library preparation."
     },
     {
-      "description": "Add equipment warm-up time recommendations",
-      "impact": "Ensures proper temperature stability during critical steps"
+      "step": 4,
+      "description": "When collecting the upper aqueous phase, avoid pipetting near the interphase to prevent DNA and protein contamination. Collect only ~80% of the aqueous phase.",
+      "impact": "Reduces DNA and protein contamination, improving A260/A280 and A260/A230 ratios.",
+      "excerpt": "Collect the supernatant (upper phase)",
+      "replacement": "Carefully collect the upper aqueous phase (~80% of total aqueous volume), avoiding the interphase and organic phase"
     }
   ],
-  "improvedProtocol": "# Probe-Seq: SABER-FISH RNA Labeling and FACS Isolation\n\n**Protocol adapted from Amamoto et al, 2020**\n\n## Aim\nTo label and isolate specific cell populations using SABER-FISH for RNA markers and FACS, respectively, for subsequent profiling.\n\n## Equipment Setup\n- Pre-warm hybridization oven to **43°C** (allow 30 min for stabilization)\n- Set second oven to **37°C** for Day 2 steps\n- Ensure centrifuge and ovens are positioned close together\n- Prepare FACS machine and collection setup\n\n## Day 1: Probe Hybridization\n\n### Solution Preparation\n\n**Critical**: Add **1 µl RNasin Plus per 1 ml** to ALL solutions. Incubate **≥10 min** before use.\n\n#### 40% wHyb (25 ml total, store at -20°C)\n- **2.5 ml** 20x SSC\n- **12.5 ml** UltraPure Water  \n- **10 ml** Deionized formamide\n\n#### Hyb1 (8 ml total, aliquot 120 µl at -20°C)\n- **1 ml** 20x SSC\n- **1 ml** UltraPure Water\n- **4 ml** Deionized formamide\n- **2 ml** 50% Dextran sulfate\n\n#### 2x SSC Buffer\n- Dilute 20x SSC stock **1:10** with UltraPure Water\n- Store at room temperature\n\n#### Probe Mix (prepare fresh, 120 µl total)\n- **96 µl** Hyb1\n- **2 µg** Purified Probe set (recommended, up to 24 µl max)\n- UltraPure Water to **120 µl** total\n\n**Per sample requirements:**\n- **500 µl** 40% wHyb + **0.5 µl** RNasin\n- **100 µl** Probe mix + **0.1 µl** RNasin\n\n### Hybridization Steps\n\n1. **Initial Hybridization** (**30+ min, 43°C**)\n   - Remove supernatant from cell pellet\n   - Add **500 µl** pre-warmed (**43°C**) 40% wHyb\n   - Resuspend thoroughly\n   - Incubate **≥30 min at 43°C**\n   - *Note: Cell pellet becomes transparent*\n\n2. **Probe Addition** (**16-24 hrs, 43°C**)\n   - Centrifuge **2,000 × g, 5 min, RT**\n   - **Work quickly** to maintain temperature\n   - Remove supernatant\n   - Add **100 µl** pre-warmed (**43°C**) Probe Mix\n   - Incubate **16-24 hrs at 43°C**\n\n## Day 2: Fluorescent Labeling and FACS\n\n### Solution Preparation (30 min before starting)\n\n**Add RNasin to all solutions as above**\n\nPre-warm to **43°C**:\n- **1 ml** 40% wHyb + **1 µl** RNasin per sample\n- **1 ml** 2x SSC + **1 µl** RNasin per sample\n\nPre-warm to **37°C**:\n- **1.5 ml** PBS + **1.5 µl** RNasin per sample\n- **100 µl** Fluorescent oligo mix + **0.1 µl** RNasin per sample\n\n#### Fluorescent Oligo Mix (prepare fresh)\n- **100 µl** PBS\n- **2 µl each** 10 µM Fluorescent oligo\n\n#### FACS Collection Solution (1% BSA/PBS)\n- **10 mg** BSA\n- **1,000 µl** PBS\n- Prepare fresh, **500 µl per collection tube**\n\n### Fluorescent Labeling Steps (~2 hours)\n\n3. **Buffer Exchange**\n   - Add **500 µl** pre-warmed (**43°C**) 40% wHyb\n   - Centrifuge **2,000 × g, 5 min, RT**\n   - Remove supernatant\n   - Add **500 µl** pre-warmed (**43°C**) 40% wHyb\n   - Incubate **15 min at 43°C**\n   - Centrifuge **2,000 × g, 5 min, RT**\n\n4. **SSC Wash**\n   - Remove supernatant\n   - Add **1 ml** pre-warmed (**43°C**) 2x SSC\n   - Incubate **5 min at 43°C**\n   - Centrifuge **2,000 × g, 5 min, RT**\n\n5. **PBS Equilibration**\n   - Remove supernatant\n   - Add **500 µl** pre-warmed (**37°C**) PBS\n   - Centrifuge **2,000 × g, 5 min, RT**\n\n6. **Fluorescent Oligo Hybridization**\n   - Remove supernatant\n   - Add **100 µl** pre-warmed (**37°C**) Fluorescent Oligo Mix\n   - Incubate **10 min at 37°C**\n\n7. **Final Washes**\n   - Add **500 µl** pre-warmed (**37°C**) PBS\n   - Centrifuge **2,000 × g, 5 min, RT**\n   - Remove supernatant\n   - Add **500 µl** pre-warmed (**37°C**) PBS\n   - Incubate **5 min at 37°C**\n   - Centrifuge **2,000 × g, 5 min, RT**\n\n8. **Cell Preparation for FACS**\n   - **Critical**: Pre-coat pipette tips with FACS Collection Solution\n   - Remove supernatant\n   - Resuspend in **500-1,000 µl** PBS (based on cell count)\n   - Keep on **ice**\n   - Filter through FACS cell strainer tube\n\n### **Quality Control Checkpoint**\nPerform true positive check by immunostaining small aliquot with NeuN or examine under fluorescence microscope before FACS.\n\n## FACS Sorting (~30 min per million cells)\n\n### Gating Strategy\n1. **Primary Gate**: Hoechst histogram for 2N single cells (exclude doublets)\n2. **Secondary Gate**: FSC/SSC if needed to exclude debris\n3. **Fluorescence Gate**: 2D plot with target fluorescent channel vs. SSC-A or empty channel\n   - Use negative control to set baseline\n   - Positive cells will shift from diagonal distribution\n\n### Collection\n- Sort into microcentrifuge tubes containing **500 µl** FACS Collection Solution\n- Maintain at **4°C** throughout\n- Process immediately after sorting\n\n## Notes\n- Solutions containing formamide will not freeze at -20°C\n- Tween-20 omitted to prevent cell clumping\n- Work quickly during temperature transitions\n- Include fluorescent oligo-only negative control",
   "references": [
     {
-      "title": "Original SABER-FISH methodology paper",
-      "relevance": "Foundational method for signal amplification by exchange reaction for fluorescence in situ hybridization",
-      "protocolExcerpt": "Compared to the original SABER-FISH paper (Kishi et al., 2019)",
-      "searchQuery": "SABER-FISH Kishi signal amplification exchange reaction fluorescence in situ hybridization"
+      "title": "Chomczynski P, Sacchi N. Single-step method of RNA isolation by acid guanidinium thiocyanate-phenol-chloroform extraction. Analytical Biochemistry. 1987;162(1):156-9.",
+      "relevance": "The foundational paper describing the acid guanidinium-phenol-chloroform RNA extraction method upon which TRIzol-based protocols are based.",
+      "protocolExcerpt": "Add chloroform 200 uL > vortex",
+      "searchQuery": "Chomczynski Sacchi RNA guanidinium extraction 1987"
     },
     {
-      "title": "Probe-Seq method development and validation",
-      "relevance": "Original publication describing this specific protocol combining SABER-FISH with FACS",
-      "protocolExcerpt": "Protocol from Amamoto et al, 2020",
-      "searchQuery": "Probe-Seq Amamoto 2020 SABER-FISH FACS RNA labeling"
+      "title": "TRIzol Reagent User Guide (Thermo Fisher Scientific, Pub. No. MAN0001271)",
+      "relevance": "The manufacturer's official protocol for TRIzol-based RNA extraction, which serves as the gold standard for volumes, incubation times, and centrifugation parameters.",
+      "searchQuery": "TRIzol reagent RNA extraction protocol optimization"
     },
     {
-      "title": "FACS gating strategies for fluorescent-labeled cells",
-      "relevance": "Best practices for sorting cells with variable fluorescence intensity",
-      "protocolExcerpt": "Often, the separation will not be as obvious as GFP or well characterized cell surface markers",
-      "searchQuery": "FACS gating strategies fluorescent cells RNA FISH sorting optimization"
+      "title": "Rio DC, Ares M Jr, Hannon GJ, Nilsen TW. Purification of RNA using TRIzol (TRI reagent). Cold Spring Harb Protoc. 2010.",
+      "relevance": "Comprehensive reference protocol with detailed troubleshooting for TRIzol RNA extraction from Cold Spring Harbor Protocols.",
+      "searchQuery": "Rio TRIzol TRI reagent RNA purification 2010"
     },
     {
-      "title": "RNase inhibitor optimization in RNA FISH protocols",
-      "relevance": "Importance of RNase inhibitors in maintaining RNA integrity during hybridization",
-      "protocolExcerpt": "Add 1 µl of RNasin Plus for every 1 ml of every solution used",
-      "searchQuery": "RNase inhibitor RNA FISH protocols RNasin optimization"
+      "title": "Tan SC, Yiap BC. DNA, RNA, and protein extraction: the past and the present. J Biomed Biotechnol. 2009;2009:574398.",
+      "relevance": "Review covering principles and optimization of nucleic acid extraction methods including phenol-chloroform approaches, useful for understanding the chemistry behind each step.",
+      "searchQuery": "Tan Yiap nucleic acid extraction review 2009"
+    },
+    {
+      "title": "Livak KJ, Schmittgen TD. Analysis of relative gene expression data using real-time quantitative PCR and the 2(-Delta Delta C(T)) Method. Methods. 2001;25(4):402-8.",
+      "relevance": "Relevant for downstream RT-qPCR applications, emphasizing the importance of high-quality RNA input for accurate gene expression analysis.",
+      "protocolExcerpt": "taking 2 uL sample measure RNA concentration",
+      "searchQuery": "Livak Schmittgen delta-delta CT qPCR 2001"
     }
   ],
   "reagentProducts": [
     {
-      "name": "UltraPure Water",
-      "supplier": "Thermo Fisher Scientific",
-      "catalogNumber": "10977015",
-      "purpose": "Preparation of all buffers and solutions",
-      "storageConditions": "RT"
+      "name": "TRIzol Reagent",
+      "supplier": "Thermo Fisher Scientific (Invitrogen)",
+      "catalogNumber": "15596026",
+      "purpose": "Monophasic solution of phenol and guanidine isothiocyanate for cell lysis and initial RNA extraction (implied but not explicitly stated in protocol)",
+      "storageConditions": "2-8°C, protect from light",
+      "hazards": "Toxic, corrosive. Contains phenol and guanidine isothiocyanate. Causes burns. Harmful if inhaled or absorbed through skin. Use in fume hood."
     },
     {
-      "name": "10x PBS",
-      "supplier": "Thermo Fisher Scientific",
-      "catalogNumber": "AM9624",
-      "purpose": "Buffer preparation and cell washes",
-      "storageConditions": "RT"
+      "name": "Chloroform (molecular biology grade)",
+      "supplier": "Sigma-Aldrich",
+      "catalogNumber": "C2432",
+      "purpose": "Phase separation agent; addition to TRIzol homogenate enables separation of RNA (aqueous phase) from DNA and protein",
+      "storageConditions": "RT, away from light, flammable cabinet",
+      "hazards": "Harmful if inhaled, possible carcinogen. Use in fume hood. Irritant to skin and eyes."
     },
     {
-      "name": "BSA",
-      "supplier": "MilliporeSigma",
-      "catalogNumber": "A9418",
-      "purpose": "FACS collection solution to prevent cell adhesion",
-      "storageConditions": "4°C"
+      "name": "Isopropyl alcohol (2-Propanol, molecular biology grade)",
+      "supplier": "Sigma-Aldrich",
+      "catalogNumber": "I9516",
+      "purpose": "RNA precipitation from the aqueous phase",
+      "storageConditions": "RT, flammable cabinet",
+      "hazards": "Flammable, irritant. Keep away from heat sources."
     },
     {
-      "name": "20x SSC",
-      "supplier": "Thermo Fisher Scientific",
-      "catalogNumber": "15557044",
-      "purpose": "Hybridization buffer component and washing solution",
-      "storageConditions": "RT"
+      "name": "Ethanol, 200 proof (molecular biology grade)",
+      "supplier": "Sigma-Aldrich",
+      "catalogNumber": "E7023",
+      "purpose": "Used to prepare 75% ethanol wash solution for removing residual salts and organic contaminants from the RNA pellet",
+      "storageConditions": "RT, flammable cabinet",
+      "hazards": "Highly flammable, irritant."
     },
     {
-      "name": "Deionized formamide",
-      "supplier": "MilliporeSigma",
-      "catalogNumber": "S4117",
-      "purpose": "Hybridization buffer component to reduce hybridization temperature",
-      "storageConditions": "-20°C in aliquots, do not thaw and refreeze",
-      "hazards": "teratogenic"
+      "name": "Nuclease-Free Water (RNase-free)",
+      "supplier": "Thermo Fisher Scientific (Ambion)",
+      "catalogNumber": "AM9937",
+      "purpose": "Resuspension of RNA pellet; preparation of 75% ethanol wash",
+      "storageConditions": "RT",
+      "hazards": "None"
     },
     {
-      "name": "Dextran sulfate sodium salt",
-      "supplier": "MilliporeSigma",
-      "catalogNumber": "D8906",
-      "purpose": "Hybridization enhancer to increase probe binding efficiency",
-      "storageConditions": "4°C (powder), -20°C (50% solution)"
-    },
-    {
-      "name": "RNasin Plus",
-      "supplier": "Promega",
-      "catalogNumber": "N2615",
-      "purpose": "RNase inhibitor to protect RNA during hybridization",
-      "storageConditions": "-20°C"
-    },
-    {
-      "name": "FACS cell strainer tube",
-      "supplier": "Corning",
-      "catalogNumber": "352235",
-      "purpose": "5 ml round-bottom polystyrene test tube with 35 µm cell strainer cap for FACS sample preparation",
-      "storageConditions": "RT"
+      "name": "RNaseZap RNase Decontamination Solution",
+      "supplier": "Thermo Fisher Scientific (Invitrogen)",
+      "catalogNumber": "AM9780",
+      "purpose": "Surface and equipment decontamination to maintain RNase-free environment (recommended addition)",
+      "storageConditions": "RT",
+      "hazards": "Irritant, corrosive to skin/eyes"
     }
-  ]
+  ],
+  "improvedProtocol": "# TRIzol-Based RNA Extraction Protocol\n\n**Author:** H M Arif Ullah (PhD student) — *Revised and optimized*\n\n---\n\n## Overview\n\nThis protocol describes RNA extraction from tissue or cell suspensions using TRIzol reagent (acid guanidinium thiocyanate-phenol-chloroform method). It yields total RNA suitable for RT-qPCR, RNA-seq, Northern blotting, and other downstream applications.\n\n---\n\n## Materials & Reagents\n\n| Reagent | Volume/Amount | Supplier | Catalog # |\n|---|---|---|---|\n| TRIzol Reagent | 1 mL per sample | Thermo Fisher (Invitrogen) | 15596026 |\n| Chloroform (molecular biology grade) | 200 µL per sample | Sigma-Aldrich | C2432 |\n| Isopropyl alcohol (2-propanol) | 500 µL per sample | Sigma-Aldrich | I9516 |\n| 75% Ethanol (in RNase-free water) | 2 × 1 mL per sample | Sigma-Aldrich | E7023 |\n| RNase-free water | 20–50 µL per sample | Thermo Fisher (Ambion) | AM9937 |\n| RNaseZap (recommended) | As needed | Thermo Fisher | AM9780 |\n\n## Equipment\n\n- Microcentrifuge (refrigerated, capable of ≥12,000 × g)\n- Vortex mixer\n- Tissue homogenizer (for tissue samples)\n- Heat block or water bath (55–60°C)\n- NanoDrop or UV spectrophotometer\n- 1.5 mL RNase-free microcentrifuge tubes\n- Chemical fume hood\n- Gloves (powder-free, RNase-free)\n\n---\n\n## Before You Begin\n\n- **Work in an RNase-free environment.** Clean bench surfaces, pipettes, and tube racks with RNaseZap or 0.1% DEPC-treated water.\n- **Wear gloves at all times** and change frequently.\n- **Prepare 75% ethanol** fresh using absolute ethanol and RNase-free water.\n- **Perform all TRIzol and chloroform steps in a chemical fume hood.**\n- All centrifugation speeds are given in **× g (RCF)**, not rpm.\n\n---\n\n## Procedure\n\n### Step 1: Tissue/Cell Lysis and Homogenization\n\n1. **For tissue:** Add **1 mL TRIzol** per **50–100 mg tissue**. Homogenize using a tissue homogenizer until no visible tissue fragments remain.\n2. **For cell suspensions:** Pellet cells by centrifugation (300 × g, 5 min). Remove supernatant. Add **1 mL TRIzol** per **5–10 × 10⁶ cells**. Lyse by pipetting up and down 10–15 times.\n3. Incubate the homogenate at **room temperature (RT) for 5 minutes** to ensure complete dissociation of nucleoprotein complexes.\n\n### Step 2: Phase Separation\n\n4. Add **200 µL chloroform** per 1 mL TRIzol used.\n5. **Cap tubes securely** and shake vigorously by hand for **15 seconds** (do NOT vortex — manual shaking is preferred to avoid excessive emulsification).\n6. Incubate at **RT for 2–3 minutes**.\n\n### Step 3: Centrifugation for Phase Separation\n\n7. Centrifuge at **12,000 × g for 15 minutes at 4°C**.\n8. The mixture separates into three phases:\n   - **Upper aqueous phase (clear)** — contains RNA\n   - **Interphase (white)** — contains DNA\n   - **Lower organic phase (pink/red)** — contains protein\n\n### Step 4: Collect Aqueous Phase\n\n9. **Carefully** transfer the upper aqueous phase (~**80% of the volume only**) to a new RNase-free 1.5 mL tube using a pipette.\n   - ⚠️ **Do NOT disturb the interphase or organic phase.** Contamination will reduce RNA purity.\n   - Typical aqueous phase volume: ~400–500 µL per 1 mL TRIzol.\n\n### Step 5: RNA Precipitation\n\n10. Add **500 µL isopropyl alcohol** (per 1 mL TRIzol originally used).\n11. Mix by **gentle inversion 8–10 times** (do not vortex).\n12. Incubate at **RT for 10 minutes**.\n    - *For low-yield samples:* Incubate at **-20°C for 30 min to overnight** for maximum recovery.\n\n### Step 6: Pellet RNA\n\n13. Centrifuge at **12,000 × g for 10 minutes at 4°C**.\n14. The RNA pellet should be visible as a **small white/translucent pellet** at the bottom of the tube.\n15. **Carefully remove and discard** the supernatant without disturbing the pellet.\n\n### Step 7: Wash RNA Pellet\n\n16. Add **1 mL of 75% ethanol** (prepared with RNase-free water).\n17. **Gently invert the tube 4–6 times** to wash the pellet (do not vortex).\n18. Centrifuge at **7,500 × g for 5 minutes at 4°C**.\n19. **Carefully remove and discard** the ethanol supernatant.\n20. **Repeat wash** (Steps 16–19) for improved purity (recommended).\n\n### Step 8: Air-Dry the Pellet\n\n21. Briefly pulse-spin to collect residual ethanol, and remove with a fine pipette tip.\n22. Air-dry the pellet for **3–5 minutes** at RT with the tube cap open.\n    - ⚠️ **Do NOT over-dry** (pellet should be translucent/matte, not cracked or opaque). Over-drying makes resuspension very difficult.\n    - ⚠️ **Do NOT dry in a vacuum concentrator** as this causes over-drying.\n\n### Step 9: Resuspend RNA\n\n23. Add **20–50 µL RNase-free water** (adjust volume based on expected yield and downstream application needs).\n24. Pipette gently up and down 5–10 times.\n25. Incubate at **55–60°C for 10 minutes** on a heat block to fully dissolve the RNA, pipetting gently every 2–3 minutes.\n\n### Step 10: Quantification and Quality Assessment\n\n26. Take **1–2 µL** and measure RNA concentration and purity using a NanoDrop or spectrophotometer.\n27. **Expected quality metrics:**\n\n| Parameter | Acceptable Range | Ideal |\n|---|---|---|\n| A260/A280 | 1.8–2.1 | ~2.0 |\n| A260/A230 | 1.8–2.2 | ~2.0–2.2 |\n\n28. *(Optional but recommended)* Assess RNA integrity by:\n    - Agarose gel electrophoresis (look for sharp 28S and 18S rRNA bands, 2:1 ratio)\n    - Agilent Bioanalyzer or TapeStation (RIN ≥ 7 for most applications)\n\n### Step 11: Storage\n\n29. Aliquot RNA to avoid repeated freeze-thaw cycles.\n30. Store at **-70°C (or -80°C)** for long-term storage.\n    - For short-term storage (< 1 week): -20°C is acceptable.\n\n---\n\n## Optional: DNase I Treatment\n\nIf genomic DNA contamination is a concern (e.g., for RT-qPCR):\n\n1. After Step 25, add **1 µL DNase I** (RNase-free, e.g., Thermo Fisher EN0521) and **2 µL 10× DNase I buffer** to the RNA.\n2. Incubate at **37°C for 30 minutes**.\n3. Add **1 µL 50 mM EDTA** and heat at **65°C for 10 minutes** to inactivate.\n4. Proceed to quantification.\n\n---\n\n## Troubleshooting\n\n| Problem | Possible Cause | Solution |\n|---|---|---|\n| Low yield | Over-dried pellet | Reduce drying time; do not let pellet crack |\n| Low yield | Insufficient lysis | Ensure thorough homogenization |\n| Low yield | Aqueous phase loss | Collect less aggressively near interphase |\n| Low A260/A280 (<1.8) | Protein contamination | Re-extract with TRIzol; avoid interphase |\n| Low A260/A230 (<1.8) | Organic/salt contamination | Add second ethanol wash; ensure pellet drying |\n| Pellet won't dissolve | Over-dried | Increase RNase-free water volume; heat longer at 55°C |\n| Degraded RNA (smear on gel) | RNase contamination | Improve RNase-free technique; use RNaseZap |\n\n---\n\n## Safety Notes\n\n- **TRIzol** contains phenol and guanidine isothiocyanate — toxic, corrosive. Use in fume hood.\n- **Chloroform** — possible carcinogen, harmful if inhaled. Use in fume hood.\n- **Isopropanol and ethanol** — flammable. Keep away from open flames.\n- Dispose of all organic waste (TRIzol, chloroform, phenol) according to institutional chemical waste guidelines.\n- Wear lab coat, safety goggles, and gloves at all times.\n\n---\n\n## References\n\n1. Chomczynski P, Sacchi N. *Anal Biochem.* 1987;162(1):156-9.\n2. TRIzol Reagent User Guide, Thermo Fisher Scientific (Pub. No. MAN0001271).\n3. Rio DC et al. *Cold Spring Harb Protoc.* 2010;2010(6):pdb.prot5439.\n"
 } as AnalysisResult;
 
-export const PROBE_SEQ_V4_POTENTIAL_ISSUES: PotentialIssuesResult = {
+export const TEST_PROTOCOL_POTENTIAL_ISSUES: PotentialIssuesResult = {
   "success": true,
-  "protocolType": "FISH / FACS Cell Sorting",
+  "protocolType": "RNA Extraction (TRIzol/Phenol-Chloroform)",
   "stages": [
     {
-      "stage": "Nuclei/Cell Preparation & RNA Integrity",
+      "stage": "Sample Collection & Homogenization",
       "issues": [
         {
-          "id": "rna_deg_nuclei",
-          "title": "RNA degradation during nuclei isolation",
-          "description": "SABER-FISH RNA labeling depends entirely on intact target RNA. Nuclei isolation procedures involving mechanical disruption, detergents, or extended incubation times commonly cause significant RNA degradation before hybridization even begins. RNasin added downstream cannot rescue already-degraded RNA.",
+          "id": "rna-smpl-01",
+          "title": "RNA degradation before lysis is complete",
+          "description": "Endogenous RNases are released immediately upon tissue disruption or cell lysis and can degrade RNA within seconds to minutes if lysis is incomplete or slow. This is especially problematic for RNase-rich tissues (pancreas, liver, spleen) and is a leading cause of poor RNA integrity scores that researchers incorrectly attribute to later protocol steps.",
           "causes": [
-            "Insufficient RNase inhibitor during upstream nuclei isolation steps not covered in this protocol",
-            "Nuclei isolation performed at room temperature rather than on ice",
-            "Extended processing time between tissue dissociation and fixation/pelleting"
+            "Tissue thawed too slowly or incompletely before adding lysis reagent",
+            "Insufficient mechanical disruption leaving intact cells that release RNases gradually",
+            "Working with RNase-rich organs without immediate submersion in TRIzol"
           ],
           "solutions": [
-            "Verify RNA integrity of a small aliquot using Bioanalyzer or TapeStation before committing to hybridization",
-            "Ensure all nuclei isolation buffers are supplemented with RNasin Plus and performed on ice",
-            "Minimize time between tissue dissociation and nuclei pelleting; process samples in parallel batches rather than sequentially"
+            "Drop frozen tissue directly into pre-measured TRIzol volume — never allow tissue to thaw on the bench before lysis",
+            "For tough tissues, use bead-beating or rotor-stator homogenization in TRIzol rather than manual grinding",
+            "Process one sample at a time and keep all samples on dry ice until the moment of lysis"
           ],
           "severity": "high",
-          "searchQuery": "RNA degradation during nuclei isolation FISH single cell sequencing RIN score"
+          "searchQuery": "RNA degradation during TRIzol homogenization RNase-rich tissue pancreas liver"
         },
         {
-          "id": "fixation_over_under",
-          "title": "Over- or under-fixation blocking RNA hybridization",
-          "description": "Fixation crosslinks RNA in place but excessive crosslinking (over-fixation) physically blocks probe access to target sequences, while under-fixation allows RNA to leach out during washes. Both conditions produce low or absent signal that is indistinguishable without controls.",
+          "id": "rna-smpl-02",
+          "title": "Incomplete phase separation due to insufficient homogenization",
+          "description": "If tissue or cell clumps remain after homogenization, the TRIzol/chloroform centrifugation step will produce a turbid or poorly defined aqueous phase and a diffuse interphase. This forces the researcher to either collect less aqueous phase (reduced yield) or risk contaminating the sample with genomic DNA and proteins from the interphase.",
           "causes": [
-            "Paraformaldehyde concentration too high (>4%) or fixation time too long",
-            "Incomplete fixation due to tissue size or cold temperatures slowing crosslinking",
-            "Batch-to-batch variability in PFA stock concentration or freshness"
+            "Tissue pieces too large or incompletely disrupted before chloroform addition",
+            "High-fat or fibrous samples that resist homogenization",
+            "Sample:TRIzol ratio too high (overloaded)"
           ],
           "solutions": [
-            "Standardize fixation to exactly 4% PFA for 15 minutes on ice and avoid extending times",
-            "Use fresh PFA solution prepared from sealed ampules rather than powder dissolved in-house",
-            "Include a proteinase K permeabilization step if signal is consistently low despite good RNA integrity"
+            "Ensure complete homogenization — the lysate should be viscous but homogeneous with no visible tissue fragments before adding chloroform",
+            "For fatty tissue, remove excess lipid layer that floats after the first centrifugation by aspirating from the side",
+            "Do not exceed 50–100 mg tissue per 1 mL TRIzol; scale up TRIzol volume for larger samples"
           ],
           "severity": "high",
-          "searchQuery": "smFISH over-fixation low signal paraformaldehyde RNA probe access"
+          "searchQuery": "TRIzol incomplete phase separation turbid aqueous phase genomic DNA contamination"
+        },
+        {
+          "id": "rna-smpl-03",
+          "title": "Cell culture samples over-trypsinized before extraction",
+          "description": "Prolonged trypsin exposure during cell detachment causes cellular stress and can trigger RNase release, activate stress-response gene expression changes, and damage cell membranes non-uniformly. RNA extracted from over-trypsinized cells may not reflect the true in-culture transcriptome and may show signs of degradation.",
+          "causes": [
+            "Trypsin incubation left too long before quenching",
+            "Cells lysed directly in the culture dish with TRIzol after extended trypsin exposure",
+            "Centrifugation pellet washed with PBS but left at room temperature too long before lysis"
+          ],
+          "solutions": [
+            "Lyse adherent cells directly in the culture dish with TRIzol without trypsinization whenever possible",
+            "If detachment is required, minimize trypsin time and immediately add TRIzol to the cell pellet after a brief PBS wash",
+            "Keep cell pellets on ice and add TRIzol within 30 seconds of removing PBS"
+          ],
+          "severity": "medium",
+          "searchQuery": "RNA extraction cell culture trypsin effect transcriptome TRIzol adherent cells"
         }
       ]
     },
     {
-      "stage": "Hybridization Buffer & Probe Preparation",
+      "stage": "Phase Separation & Aqueous Phase Collection",
       "issues": [
         {
-          "id": "formamide_degradation",
-          "title": "Degraded formamide causing inconsistent stringency",
-          "description": "Deionized formamide degrades over time into formic acid and ammonia, shifting the effective pH and altering hybridization stringency unpredictably. This is one of the most commonly reported silent failure modes in FISH protocols — the experiment appears to proceed normally but signal-to-noise is poor or variable between experiments.",
+          "id": "rna-phase-01",
+          "title": "No inversion step before chloroform centrifugation",
+          "description": "The protocol states to vortex after chloroform addition, then wait 15 minutes, but does not specify vigorous manual inversion (or the standard 15-second hand-shaking) recommended in the TRIzol manufacturer protocol. Inadequate mixing means chloroform does not fully partition the organic and aqueous phases, leaving nucleic acid and protein partitioning incomplete.",
           "causes": [
-            "Formamide aliquots stored incorrectly or thawed and refrozen multiple times",
-            "Opened stock bottle exposed to air and moisture over months",
-            "Using formamide that was not originally deionized (incorrect product substitution)"
+            "Researcher substitutes a brief vortex for the recommended vigorous shaking",
+            "Pink-to-clear color change of the aqueous phase not achieved, indicating incomplete mixing",
+            "Use of vortex at low speed insufficient to emulsify the biphasic mixture"
           ],
           "solutions": [
-            "Check formamide pH with narrow-range pH strips; discard if pH is below 7.0 (should be 7.0–7.5)",
-            "Prepare single-use aliquots from a fresh bottle and store at -20°C, never refreeze",
-            "Verify lot numbers when ordering and use within 6 months of opening"
+            "After adding chloroform, cap tube securely and shake vigorously by hand for 15 seconds, then allow to stand at RT for 2–3 minutes before centrifugation",
+            "Confirm the aqueous phase has turned from pink/red to colorless after phase separation — persistent pink color indicates phenol contamination",
+            "Never use a rotary mixer alone as it generates insufficient shear for complete emulsification"
+          ],
+          "severity": "medium",
+          "searchQuery": "TRIzol chloroform phase separation incomplete pink aqueous phase phenol contamination RNA"
+        },
+        {
+          "id": "rna-phase-02",
+          "title": "Aqueous phase volume collected is inconsistent between samples",
+          "description": "Researchers commonly collect variable volumes of the aqueous phase across samples, either taking too little (underestimating yield) or accidentally aspirating into the interphase. Because the isopropanol volume added in the next step is fixed at 500 µL, variable aqueous phase collection changes the isopropanol:sample ratio and precipitation efficiency, introducing systematic variability across samples.",
+          "causes": [
+            "Aqueous phase volume varies with sample type and RNA content but researcher uses a fixed collection volume",
+            "Rushing during collection and aspirating into the white interphase",
+            "Angling the tube incorrectly during aspiration, disturbing the phase boundary"
+          ],
+          "solutions": [
+            "Record the approximate volume of aqueous phase collected and adjust isopropanol volume proportionally (use equal volume isopropanol to aqueous phase)",
+            "Stop collection at least 2–3 mm above the visible interphase; it is better to sacrifice yield than to contaminate with DNA/protein",
+            "Transfer aqueous phase to a fresh RNase-free tube carefully by pipetting against the tube wall away from the interphase"
           ],
           "severity": "high",
-          "searchQuery": "formamide degradation FISH hybridization pH formic acid signal variability"
+          "searchQuery": "TRIzol aqueous phase collection interphase contamination DNA RNA purity A260/A280"
         },
         {
-          "id": "dextran_sulfate_incomplete",
-          "title": "Incompletely dissolved dextran sulfate causing clumping",
-          "description": "50% dextran sulfate is extremely viscous and notoriously difficult to dissolve completely. Undissolved polymer particles create localized concentration gradients in Hyb1 and cause cell or nuclei aggregation during hybridization, reducing probe access and creating false-positive spot clustering.",
+          "id": "rna-phase-03",
+          "title": "Residual phenol carryover causing downstream inhibition",
+          "description": "Even trace amounts of phenol carried over into the aqueous phase strongly absorb at 270 nm and can suppress A260/A280 ratios and inhibit reverse transcriptase and polymerases. Phenol inhibition is a common reason RT-qPCR fails or gives dramatically elevated Ct values despite apparently adequate RNA concentrations by NanoDrop.",
           "causes": [
-            "Insufficient overnight dissolving time or mixing at room temperature instead of 65°C",
-            "Attempting to pipette viscous stock with standard tips causing inaccurate volumes",
-            "Using dextran sulfate powder that has absorbed ambient moisture and clumped"
+            "Aqueous phase collected too close to the interphase",
+            "Only one phase separation performed (a second chloroform extraction is sometimes needed for difficult samples)",
+            "Centrifugation temperature too warm, causing partial re-mixing of phases"
           ],
           "solutions": [
-            "Heat dextran sulfate solution to 65°C with periodic vortexing to ensure complete dissolution before bringing to final volume",
-            "Use wide-bore pipette tips or cut standard tips when handling 50% dextran sulfate to ensure accurate volumes",
-            "Spin down Hyb1 aliquots briefly before use and visually inspect for turbidity indicating incomplete mixing"
+            "If A260/A230 ratio is below 1.8, perform a second chloroform extraction on the collected aqueous phase before proceeding to precipitation",
+            "Ensure centrifugation is performed at exactly 4°C — centrifuge pre-cooling is essential",
+            "Consider a lithium chloride precipitation instead of isopropanol if phenol contamination is suspected, as it selects RNA with higher purity"
           ],
-          "severity": "medium",
-          "searchQuery": "dextran sulfate FISH clumping dissolving protocol viscous pipetting"
-        },
-        {
-          "id": "probe_set_concentration_error",
-          "title": "Probe set concentration miscalculation or carry-over salt",
-          "description": "Purified probe sets are often quantified by Nanodrop, which can overestimate DNA concentration due to salt carry-over from purification buffers. Using an overestimated concentration results in insufficient probe in the hybridization, while using too much wastes expensive reagents and can increase background.",
-          "causes": [
-            "Nanodrop reading inflated by residual salts or ethanol from probe purification",
-            "Probe set not fully resuspended after freeze-drying or ethanol precipitation",
-            "Using OD 260 without subtracting background from buffer components"
-          ],
-          "solutions": [
-            "Use a fluorometry-based quantification method (Qubit) rather than Nanodrop for probe set concentration",
-            "Run a dilution series (0.1, 0.5, 1, 2 µg per reaction) on a test sample to empirically determine optimal probe concentration",
-            "Ensure probe set is fully resuspended by heating to 65°C for 5 minutes and vortexing before quantification"
-          ],
-          "severity": "medium",
-          "searchQuery": "FISH probe quantification Nanodrop overestimate salt contamination concentration"
+          "severity": "high",
+          "searchQuery": "phenol carryover TRIzol RNA inhibition RT-PCR low A260/A230 ratio troubleshooting"
         }
       ]
     },
     {
-      "stage": "Hybridization & Washing",
+      "stage": "RNA Precipitation & Washing",
       "issues": [
         {
-          "id": "hybridization_oven_temp_uniformity",
-          "title": "Temperature non-uniformity in hybridization oven",
-          "description": "Hybridization ovens frequently have significant temperature gradients across the chamber, particularly near doors or heating elements. For SABER-FISH, a 2–3°C deviation from the 43°C target meaningfully alters hybridization stringency and can cause high background (too cool) or reduced signal (too warm), with variation between tubes in the same run.",
+          "id": "rna-ppt-01",
+          "title": "Ethanol concentration of wash solution incorrect",
+          "description": "The protocol specifies 75% ethanol but does not clarify that it must be prepared in RNase-free or DEPC-treated water, not tap water or standard distilled water. Many labs prepare 75% ethanol in ordinary water and introduce RNase contamination at the wash step — one of the last points of potential contamination before elution. Additionally, using 100% ethanol by mistake will not properly remove guanidinium salts.",
           "causes": [
-            "Oven not calibrated; displayed temperature differs from actual chamber temperature",
-            "Tubes placed near door or edges where temperature is less stable",
-            "Oven overloaded with samples causing airflow disruption"
+            "75% ethanol prepared with non-RNase-free water",
+            "Shared 75% ethanol stock contaminated by other users pipetting directly into the bottle",
+            "Ethanol stock left uncapped, evaporating and increasing concentration beyond 75%"
           ],
           "solutions": [
-            "Verify oven temperature with a calibrated thermometer placed at tube-rack level before running samples",
-            "Place samples in the center of the oven and avoid opening the door during hybridization",
-            "Allow oven to equilibrate for at least 30 minutes at target temperature before loading samples"
+            "Prepare 75% ethanol fresh using molecular-biology-grade 100% ethanol and certified RNase-free water; label clearly with date and % concentration",
+            "Never pipette directly into the ethanol stock bottle — aliquot into a dedicated tube for each experiment",
+            "Store 75% ethanol in a sealed tube at −20°C and discard after 1 month"
           ],
           "severity": "medium",
-          "searchQuery": "hybridization oven temperature uniformity FISH inconsistent results between samples"
+          "searchQuery": "75% ethanol wash RNA pellet RNase contamination TRIzol guanidinium salt removal"
         },
         {
-          "id": "wash_stringency_carryover",
-          "title": "Insufficient washing leaving high background fluorescence",
-          "description": "Residual unbound probe or fluorescent oligo carried into FACS produces high background fluorescence that compresses the dynamic range of the sort gate, causing misclassification of target and non-target populations. This is particularly problematic for low-abundance cell types.",
+          "id": "rna-ppt-02",
+          "title": "RNA pellet lost during ethanol wash removal",
+          "description": "After the 75% ethanol wash centrifugation, the RNA pellet is often small, translucent, and weakly adherent to the tube wall. Researchers commonly aspirate too aggressively or fail to identify the pellet position, resulting in complete or partial pellet loss. This is a silent failure — the tube appears empty after drying and the researcher may not realize the pellet has been discarded.",
           "causes": [
-            "Wash steps performed too briefly or with insufficient volume",
-            "Pellet not fully resuspended between washes, leaving probe trapped in aggregates",
-            "SSC concentration in wash buffer too high (insufficient stringency), failing to remove non-specifically bound probes"
+            "Pellet position not noted before aspiration (pellet should be at the base/side of tube relative to centrifuge rotor orientation)",
+            "Using an automatic pipette set to maximum aspiration speed",
+            "Pellet loosened from tube wall due to insufficient centrifugation during wash step"
           ],
           "solutions": [
-            "Perform at least 3 wash steps with adequate volume (≥500 µl) and full resuspension by pipetting between each wash",
-            "Include a brief 5-minute room-temperature incubation during each wash step rather than immediate centrifugation",
-            "Monitor background fluorescence by running an unstained negative control through FACS before committing labeled samples"
+            "Mark the outside of the tube with a marker to indicate expected pellet location based on centrifuge rotor orientation before each spin",
+            "Remove ethanol in two stages: aspirate the bulk with a pipette, then use a fine-tipped pipette or Kimwipe corner to remove the last few microliters without touching the pellet area",
+            "If working with low-yield samples, avoid the ethanol wash centrifugation step at 7500 rpm — use 12,000 × g to ensure the pellet is firmly adhered"
           ],
           "severity": "high",
-          "searchQuery": "FISH high background FACS sorting wash steps fluorescent probe carryover"
+          "searchQuery": "RNA pellet lost during ethanol wash TRIzol extraction translucent pellet low yield"
+        },
+        {
+          "id": "rna-ppt-03",
+          "title": "Isopropanol co-precipitation of polysaccharides and glycogen",
+          "description": "Isopropanol precipitation is non-selective and co-precipitates carbohydrates, glycogen, and proteoglycans from certain sample types (liver, muscle, plant tissue, bacteria). These contaminants form a gelatinous white pellet that looks like a successful RNA pellet but dramatically reduces purity and inhibits downstream enzymes. NanoDrop readings will appear high due to light scattering from these contaminants.",
+          "causes": [
+            "Working with glycogen-rich tissues (liver, skeletal muscle) without modified precipitation conditions",
+            "High-carbohydrate plant samples or bacteria without additional deproteinization steps",
+            "Mistaking glycogen/polysaccharide co-precipitate for a large RNA pellet"
+          ],
+          "solutions": [
+            "For liver or muscle tissue, add 0.25 mL of 0.8 M sodium citrate/1.2 M NaCl per 1 mL TRIzol to the isopropanol before precipitation to selectively precipitate RNA",
+            "Perform a lithium chloride (LiCl) precipitation step (2–3 M LiCl, overnight at 4°C) after resuspension to selectively purify RNA away from glycogen",
+            "Validate pellet identity by running a small aliquot on a 1% agarose gel — glycogen contamination appears as a diffuse smear near the loading well"
+          ],
+          "severity": "high",
+          "searchQuery": "TRIzol isopropanol co-precipitation glycogen polysaccharide liver muscle RNA contamination false high yield"
         }
       ]
     },
     {
-      "stage": "FACS Sorting & Sample Integrity",
+      "stage": "Resuspension, Quantification & Storage",
       "issues": [
         {
-          "id": "cell_clumping_sort_clog",
-          "title": "Cell/nuclei clumping causing nozzle clogs and sort aborts",
-          "description": "Dissociated cells or nuclei prepared for this protocol are prone to aggregation, particularly after multiple centrifugation steps and in the absence of Tween-20. Clumps cause repeated nozzle clogging events on the sorter, abort events that destroy sample, and skewed sorting statistics due to doublet-to-singlet ratio changes.",
+          "id": "rna-elut-01",
+          "title": "RNA pellet not fully dissolved causing underestimated concentration",
+          "description": "Even after heating at 60°C for 10 minutes, RNA pellets from high-yield samples or those that have been over-dried may not fully dissolve in 20 µL of RNase-free water. Quantification of a partially dissolved pellet will significantly underestimate true yield and misrepresent sample concentration, leading to incorrectly loaded downstream reactions.",
           "causes": [
-            "Insufficient BSA coating of tubes and pipettes before sample contact",
-            "Samples left on ice too long causing cold-induced aggregation",
-            "Centrifugation at excessive speed causing pellets that are difficult to fully resuspend"
+            "Air drying for too long, causing the pellet to become glassy and insoluble",
+            "20 µL volume insufficient to dissolve a large pellet from high-yield samples",
+            "Heating at 60°C insufficient for very large or compact pellets"
           ],
           "solutions": [
-            "Pre-coat all tubes and pipette tips with 1% BSA in PBS for at least 5 minutes and remove excess before use",
-            "Filter sample through 35 µm cell strainer cap immediately before loading on the sorter, not earlier",
-            "Centrifuge at the lowest effective speed (300–500 × g for nuclei) and resuspend pellets gently with a wide-bore tip"
-          ],
-          "severity": "high",
-          "searchQuery": "nuclei FACS sorting clumping nozzle clog aggregation BSA coating dissociated cells"
-        },
-        {
-          "id": "photobleaching_during_sort",
-          "title": "Fluorescent signal loss due to photobleaching during sort",
-          "description": "Extended FACS sorting runs expose labeled cells to repeated laser interrogation and ambient light, causing progressive photobleaching of the fluorescent oligo signal. Samples sorted late in a run may fall below the sort gate threshold set at the beginning, artificially reducing yield and purity of sorted populations.",
-          "causes": [
-            "Sort run time exceeding 30–45 minutes for photobleach-sensitive dyes",
-            "Samples left in ambient light before or during sorting",
-            "Using fluorophores with low photostability (e.g., certain Cy dyes) without considering bleaching kinetics"
-          ],
-          "solutions": [
-            "Keep all labeled samples wrapped in foil and on ice until immediately before sorting",
-            "Re-run a quality check sample mid-sort to confirm gates have not drifted due to signal loss",
-            "Prefer photostable fluorophores (e.g., Alexa Fluor series) for SABER-FISH oligos when possible"
+            "Pipette up and down vigorously in the resuspension volume after heating and check for residual pellet fragments before measuring concentration",
+            "If pellet appears incompletely dissolved, add an additional 10–20 µL RNase-free water and repeat heating at 65°C for 5 minutes",
+            "Limit air drying to the point where the pellet transitions from shiny/wet to just barely matte — do not allow it to crack or whiten"
           ],
           "severity": "medium",
-          "searchQuery": "FACS sorting photobleaching fluorescent signal loss gate drift long sort run"
+          "searchQuery": "TRIzol RNA pellet not dissolving over-dried resuspension incomplete 60C heating"
         },
         {
-          "id": "rnase_contamination_sorter",
-          "title": "RNase contamination from FACS fluidics degrading sorted RNA",
-          "description": "FACS sorters are shared instruments with fluidics systems that are not routinely treated for RNase removal. Sorted nuclei or cells collected into tubes are exposed to sorter sheath fluid, which can introduce RNases that degrade RNA in sorted fractions before downstream processing.",
+          "id": "rna-elut-02",
+          "title": "NanoDrop overestimates RNA concentration in degraded samples",
+          "description": "NanoDrop spectrophotometry measures absorbance at 260 nm and cannot distinguish intact RNA from degraded RNA fragments, free nucleotides, or single-stranded oligonucleotides. A sample showing a 'good' concentration and A260/A280 ratio of 2.0 can still be completely degraded. Researchers frequently proceed to RT-qPCR or RNA-seq with fully degraded RNA and only discover the problem after costly downstream failures.",
           "causes": [
-            "Shared instrument not decontaminated for RNase before use",
-            "Sorter sheath fluid (PBS) not supplemented with RNase inhibitor",
-            "Collection tubes lacking RNase inhibitor diluting out quickly with large sort volume"
+            "RNase contamination during protocol producing small fragments that still absorb at 260 nm",
+            "Relying solely on NanoDrop without gel or bioanalyzer verification",
+            "Degraded RNA from poor sample storage or slow lysis mistaken for intact RNA"
           ],
           "solutions": [
-            "Add RNasin Plus to the collection tube FACS Collection Solution immediately before sorting",
-            "Request RNase decontamination of fluidics (RNaseZap flush) from core facility before your sort, or run it yourself if possible",
-            "Immediately process or snap-freeze sorted fractions; avoid leaving sorted cells at room temperature"
+            "Always run at least 1 µL on a 1% native agarose gel to visually confirm the presence of distinct 28S and 18S rRNA bands before proceeding",
+            "If available, use Bioanalyzer or TapeStation to obtain an RNA Integrity Number (RIN ≥ 7 is generally acceptable for most applications)",
+            "Treat NanoDrop readings as a minimum quality check only — a good NanoDrop result is necessary but not sufficient to confirm RNA integrity"
           ],
           "severity": "high",
-          "searchQuery": "FACS sorter RNase contamination sorted cells RNA integrity sequencing single cell"
+          "searchQuery": "NanoDrop RNA overestimate degraded sample RIN integrity gel electrophoresis 28S 18S bands TRIzol"
+        },
+        {
+          "id": "rna-elut-03",
+          "title": "Freeze-thaw cycles degrading RNA in storage",
+          "description": "The protocol provides no guidance on aliquoting RNA before storage. Repeated freeze-thaw cycles progressively degrade RNA, and researchers who store all extracted RNA in a single tube and retrieve it for multiple experiments accumulate freeze-thaw damage. This is a common and underappreciated source of RNA quality decline that appears gradually over weeks.",
+          "causes": [
+            "All RNA stored in a single tube and repeatedly thawed for different experiments",
+            "No instruction to aliquot RNA at time of extraction",
+            "Freezer temperature fluctuations in auto-defrost freezers causing micro-thaw cycles"
+          ],
+          "solutions": [
+            "Immediately after quantification, aliquot RNA into single-use volumes (e.g., 3–5 µL per tube) before freezing; keep one working aliquot and archive the rest",
+            "Store in a non-frost-free (manual defrost) −80°C freezer to avoid temperature cycling",
+            "Add an RNase inhibitor (e.g., RNasin, 1 U/µL) to RNA stored for longer than 3 months or samples expected to undergo multiple uses"
+          ],
+          "severity": "medium",
+          "searchQuery": "RNA degradation freeze thaw cycles storage aliquoting TRIzol extracted RNA -80C"
+        },
+        {
+          "id": "rna-elut-04",
+          "title": "Genomic DNA contamination falsely elevating yield and inhibiting qPCR",
+          "description": "Genomic DNA contamination is common in TRIzol extractions when the interphase is disturbed or when high-molecular-weight RNA co-precipitates with DNA at the interface. Contaminating gDNA inflates NanoDrop A260 readings, can amplify in RT-qPCR reactions without reverse transcriptase (generating false-positive results), and causes smearing on gels. This is one of the most frequently reported issues in TRIzol RNA extraction forum discussions.",
+          "causes": [
+            "Aqueous phase collected too close to the white DNA/protein interphase",
+            "Vigorous vortexing rather than gentle inversion during phase separation causing interphase disruption",
+            "Samples with very high cell density overloading the separation capacity"
+          ],
+          "solutions": [
+            "Always include a no-RT control in RT-qPCR reactions to detect gDNA amplification; unexpected amplification in the no-RT control confirms DNA contamination",
+            "Treat RNA with DNase I (e.g., Ambion TURBO DNase, 1 U per 10 µg RNA, 37°C 30 min) followed by heat inactivation or column clean-up before sensitive downstream applications",
+            "Perform an additional chloroform extraction on the aqueous phase if DNA contamination is suspected based on viscous texture or gel smearing"
+          ],
+          "severity": "high",
+          "searchQuery": "genomic DNA contamination TRIzol RNA extraction no-RT control DNase treatment false positive qPCR"
         }
       ]
     }
   ],
   "communitySearchQueries": [
-    "SABER-FISH low signal no signal troubleshooting dissociated cells",
-    "Probe-Seq FACS sorting nuclei RNA integrity downstream sequencing",
-    "smFISH high background after washing FACS single cell isolation",
-    "formamide hybridization buffer pH degradation FISH protocol failure",
-    "nuclei FACS sort RNase contamination sheath fluid RNA-seq quality"
+    "TRIzol RNA extraction no pellet low yield troubleshooting researchgate forum",
+    "RNA extraction 260/230 ratio low phenol contamination TRIzol fix reddit protocols",
+    "TRIzol RNA degraded good nanodrop reading gel shows smear RIN low causes",
+    "genomic DNA contamination TRIzol RNA extraction DNase treatment RT-PCR no-RT control",
+    "TRIzol isopropanol white pellet glycogen liver muscle RNA purity problem"
   ]
 } as PotentialIssuesResult;
 
-export const PROBE_SEQ_V4_CHASE_EMAILS: ChaseEmail[] = [
+export const TEST_PROTOCOL_CHASE_EMAILS: ChaseEmail[] = [
   {
-    "id": "email-001-thermo-ssc-preparation",
-    "supplier": "Thermo Fisher Scientific",
+    "id": "email-001-thermofisher-trizol-missing-lysis-reagent",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
     "contactEmail": "techsupport@thermofisher.com",
-    "subject": "Technical inquiry: 20x SSC (Cat# 15557044) - Preparation of 2x SSC working solution for SABER-FISH",
-    "body": "Dear Thermo Fisher Technical Support Team,\n\nI am writing regarding your 20x SSC buffer (catalog number: 15557044), which I am using as part of a Probe-Seq / SABER-FISH protocol for RNA labeling and cell isolation by FACS (based on Amamoto et al., 2020).\n\nThe protocol requires a 2x SSC working solution used during Day 2 wash steps (warmed to 43 °C, ~1 ml per sample), prepared by diluting from the 20x SSC stock. However, the protocol does not include an explicit recipe for this dilution, and I want to confirm the correct preparation approach.\n\nMy specific questions are:\n1. Is a standard 1:10 dilution of 20x SSC into UltraPure water (e.g., 1 ml 20x SSC + 9 ml UltraPure water) the appropriate method to prepare 2x SSC for RNA FISH wash applications?\n2. Should RNase-free water be used for this dilution, given that RNA integrity is critical in this application?\n3. Can 2x SSC be prepared in advance and stored, or should it be made fresh on the day of use?\n\nAny guidance on best practices for preparing and handling 2x SSC in RNA-sensitive applications would be greatly appreciated.\n\nThank you for your time and assistance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The protocol references a 2x SSC working solution on Day 2 but provides no preparation recipe; clarification is needed on correct dilution from the 20x SSC stock.",
+    "subject": "Question re: TRIzol Reagent – missing lysis step in protocol",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) for RNA extraction from tissue and cell suspensions and have a protocol that begins directly at the chloroform addition step without specifying lysis reagent volume or homogenization details. Can you confirm the recommended volume of TRIzol per milligram of tissue and per number of cells, and whether a homogenization step is required before chloroform addition to ensure complete phase separation and maximum RNA yield?",
+    "issueSummary": "The lysis reagent and volume are not specified in the protocol, making the chloroform ratio uninterpretable and the protocol non-reproducible.",
     "severity": "critical"
   },
   {
-    "id": "email-002-promega-rnasin-incubation",
-    "supplier": "Promega",
-    "contactEmail": "techserv@promega.com",
-    "subject": "Technical inquiry: RNasin Plus (Cat# N2615) - Minimum effective incubation time in FISH buffers",
-    "body": "Dear Promega Technical Support Team,\n\nI am contacting you regarding RNasin Plus RNase Inhibitor (catalog number: N2615), which I am using in a Probe-Seq / SABER-FISH protocol for RNA labeling and subsequent FACS-based cell isolation (Amamoto et al., 2020).\n\nThe protocol instructs adding 1 µl of RNasin Plus per 1 ml of every solution used and incubating for \"at least 10 min\" before use. However, several downstream incubation steps specify only \"5 min at 43 °C,\" which raises a concern about whether RNase inhibition is fully established in these shorter steps.\n\nMy specific questions are:\n1. Is a 10-minute pre-incubation of RNasin Plus in aqueous buffers sufficient to ensure complete RNase inhibition before use?\n2. At 43 °C, is RNasin Plus activity maintained throughout the incubation, and for how long?\n3. Is there a risk of RNasin Plus losing efficacy in buffers containing 40% formamide, which are used in the hybridization steps of this protocol?\n4. Are there minimum effective concentrations of RNasin Plus (units/ml) you would recommend for protecting RNA in FISH hybridization buffers?\n\nThank you very much for your assistance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "Incubation timing instructions are vague in some steps, raising concern about whether the 10-minute RNasin Plus pre-incubation is sufficient, particularly in formamide-containing buffers at 43 °C.",
-    "severity": "warning"
-  },
-  {
-    "id": "email-003-milliporesigma-formamide-fluorescent-oligo",
-    "supplier": "MilliporeSigma / Merck",
-    "contactEmail": "techservice@merckgroup.com",
-    "subject": "Technical inquiry: Deionized Formamide (Cat# S4117) - Stability of fluorescent oligo mix in formamide-based buffers",
-    "body": "Dear MilliporeSigma Technical Support Team,\n\nI am writing regarding your Deionized Formamide (catalog number: S4117), used in hybridization buffers (Hyb1 and 40% wHyb) for a Probe-Seq / SABER-FISH RNA labeling protocol (Amamoto et al., 2020).\n\nThe protocol includes a step where a Fluorescent Oligo Mix is prepared and used in conjunction with Hyb1 buffer (which contains 50% formamide v/v). The protocol notes suggest making this mix \"fresh,\" but no clear reasoning or guidance is provided.\n\nMy specific questions are:\n1. Can fluorescently labeled oligonucleotides lose signal intensity or degrade when stored in formamide-containing buffers, even at -20 °C?\n2. Is there a known interaction between deionized formamide and common fluorophore chemistries (e.g., Cy3, Cy5, Alexa Fluor dyes) that would necessitate fresh preparation of fluorescent oligo mixes?\n3. What is the recommended maximum storage time for fluorescent oligo solutions prepared in formamide-based hybridization buffers?\n4. Does the quality or purity of deionized formamide affect fluorescent signal in RNA FISH applications, and how should we verify formamide quality before use?\n\nThank you for your guidance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The protocol instructs preparing fluorescent oligo mix fresh without explaining why; clarification is needed on whether formamide-based buffers compromise fluorescent oligo stability.",
-    "severity": "warning"
-  },
-  {
-    "id": "email-004-milliporesigma-dextran-sulfate-hyb",
-    "supplier": "MilliporeSigma / Merck",
-    "contactEmail": "techservice@merckgroup.com",
-    "subject": "Technical inquiry: Dextran Sulfate Sodium Salt (Cat# D8906) - Dissolution and performance in FISH hybridization buffers",
-    "body": "Dear MilliporeSigma Technical Support Team,\n\nI am writing regarding your Dextran Sulfate Sodium Salt (catalog number: D8906), used in the preparation of Hyb1 hybridization buffer for a Probe-Seq / SABER-FISH RNA labeling protocol (Amamoto et al., 2020).\n\nThe protocol calls for preparation of a 50% (w/v) dextran sulfate solution by dissolving 5 g in 8 ml of UltraPure water overnight, then adjusting to 10 ml total volume, stored at -20 °C.\n\nI have a few technical questions:\n1. Is overnight dissolution at room temperature sufficient and recommended, or should gentle heating or stirring be applied to ensure complete dissolution of this product?\n2. At what molecular weight range does catalog number D8906 fall, and is this appropriate for RNA FISH hybridization applications where dextran sulfate acts as a volume excluder?\n3. The protocol notes that the Hyb1 buffer (containing 25% dextran sulfate) should not freeze at -20 °C — can you confirm whether a 50% dextran sulfate stock solution is expected to remain liquid at -20 °C?\n4. Are there any known lot-to-lot variability issues with this product that could affect hybridization efficiency?\n\nThank you for your assistance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "Clarification is needed on optimal dissolution conditions, molecular weight suitability, and freeze behavior of the 50% dextran sulfate solution used in FISH hybridization buffers.",
-    "severity": "info"
-  },
-  {
-    "id": "email-005-corning-facs-tube-cell-loss",
-    "supplier": "Corning Life Sciences",
-    "contactEmail": "cls_techsupport@corning.com",
-    "subject": "Technical inquiry: FACS Strainer Tube (Cat# 352235) - Minimizing cell loss during transfer and BSA coating",
-    "body": "Dear Corning Life Sciences Technical Support Team,\n\nI am writing regarding your 5 ml round-bottom polystyrene test tubes with 35 µm cell strainer caps (catalog number: 352235), used in a Probe-Seq / SABER-FISH cell isolation protocol involving FACS sorting of dissociated and labeled cells (Amamoto et al., 2020).\n\nThe protocol includes a step where the inside of the pipette tip is coated with FACS Collection Solution (BSA/PBS) prior to transferring cells, to prevent cell loss through adhesion. However, this step is not clearly emphasized as critical in the current protocol documentation.\n\nMy specific questions are:\n1. Is polystyrene known to cause significant non-specific cell adhesion compared to polypropylene alternatives, particularly for dissociated neural or other sensitive cell types?\n2. What is the recommended approach to minimize cell loss when transferring small cell populations into these tubes — for example, pre-wetting with BSA/PBS, using low-binding pipette tips, or other strategies?\n3. Does the 35 µm cell strainer cap retain meaningful numbers of cells in typical FACS workflows with dissociated single-cell suspensions? Should cells be pre-filtered before using these tubes?\n4. Are there surface-treated versions of these tubes (e.g., low-binding) that you would recommend for rare or fragile cell population sorting?\n\nThank you for your guidance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The BSA pipette-coating step to prevent cell loss is not clearly flagged as critical, and guidance is needed on best practices for minimizing cell adhesion to these polystyrene FACS tubes.",
-    "severity": "warning"
-  },
-  {
-    "id": "email-006-thermo-ultrapure-water-rnase-risk",
-    "supplier": "Thermo Fisher Scientific",
+    "id": "email-002-thermofisher-chloroform-ratio",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
     "contactEmail": "techsupport@thermofisher.com",
-    "subject": "Technical inquiry: UltraPure Water (Cat# 10977015) - RNase contamination risk in RNA FISH applications",
-    "body": "Dear Thermo Fisher Technical Support Team,\n\nI am writing regarding your UltraPure Water (catalog number: 10977015), which is used extensively throughout a Probe-Seq / SABER-FISH RNA labeling protocol for preparing hybridization buffers, washes, and probe mixes (Amamoto et al., 2020).\n\nIn this protocol, RNA integrity is critical as the assay relies on detecting specific RNA transcripts in dissociated cells. All solutions also contain RNasin Plus as an RNase inhibitor.\n\nMy specific questions are:\n1. Is catalog number 10977015 certified RNase-free, or is it simply ultra-purified water without specific RNase testing?\n2. What is the recommended storage and handling approach once the bottle has been opened, to prevent RNase recontamination?\n3. Would you recommend using a dedicated RNase-free water product (such as your DEPC-treated water or nuclease-free water) instead of this product for RNA-sensitive FISH applications?\n4. Is there a certificate of analysis or quality specification available for this product that confirms absence of RNase, DNase, and protease activity?\n\nThis information will help us determine whether this product is the optimal choice for our RNA-sensitive workflow.\n\nThank you for your assistance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "Confirmation is needed that the UltraPure Water used throughout this RNA FISH protocol is certified RNase-free, to ensure RNA integrity is not compromised.",
-    "severity": "info"
+    "subject": "Question re: TRIzol Reagent – chloroform volume ratio for phase separation",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) and want to confirm the correct chloroform-to-TRIzol ratio for phase separation. Our protocol states 200 µL chloroform without specifying the TRIzol volume used. Is the standard 0.2 mL chloroform per 1 mL TRIzol a strict requirement, and what are the consequences for RNA purity and yield if this ratio is not maintained?",
+    "issueSummary": "The chloroform volume is given without reference to lysis reagent volume, making the critical phase-separation ratio undefined.",
+    "severity": "critical"
   },
   {
-    "id": "email-007-promega-rnasin-formamide-compatibility",
-    "supplier": "Promega",
-    "contactEmail": "techserv@promega.com",
-    "subject": "Technical inquiry: RNasin Plus (Cat# N2615) - Compatibility with formamide-containing hybridization buffers",
-    "body": "Dear Promega Technical Support Team,\n\nI am writing regarding RNasin Plus RNase Inhibitor (catalog number: N2615) as used in a Probe-Seq / SABER-FISH protocol (Amamoto et al., 2020) for RNA-based cell labeling and FACS isolation.\n\nThis protocol requires adding 1 µl of RNasin Plus per 1 ml to every buffer, including the 40% wHyb solution (which contains 40% v/v deionized formamide) and Hyb1 (which contains 50% v/v deionized formamide). These buffers are also used at 43 °C.\n\nI would like to understand the performance of RNasin Plus under these conditions:\n1. Is RNasin Plus functional in buffers containing 40–50% formamide? Does formamide denature or inhibit the RNase inhibitor protein?\n2. At what formamide concentration does RNasin Plus begin to lose significant RNase inhibitory activity?\n3. Is there an alternative RNase inhibitor product you would recommend for high-formamide RNA FISH hybridization buffers?\n4. At 43 °C, what is the expected half-life or functional duration of RNasin Plus activity?\n\nUnderstanding these parameters is important for optimizing RNA protection throughout our hybridization workflow.\n\nThank you for your time.\n\nBest regards,\nA Researcher",
-    "issueSummary": "It is unclear whether RNasin Plus retains RNase inhibitory activity in buffers containing 40–50% formamide at 43 °C, which are used throughout this protocol.",
+    "id": "email-003-thermofisher-aqueous-phase-collection",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
+    "contactEmail": "techsupport@thermofisher.com",
+    "subject": "Question re: TRIzol Reagent – aqueous phase collection best practice",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) and our protocol provides no guidance on avoiding the interphase or lower organic phase during aqueous phase collection after centrifugation. What is the recommended maximum volume of aqueous phase to collect to avoid interphase contamination, and how significantly does phenol or DNA carryover from the interphase affect A260/A280 ratios and downstream RT-qPCR performance?",
+    "issueSummary": "No instruction is given to avoid the DNA-containing white interphase or phenol-containing lower phase, risking RNA contamination.",
+    "severity": "critical"
+  },
+  {
+    "id": "email-004-thermofisher-rnasefree-water-resuspension",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
+    "contactEmail": "techsupport@thermofisher.com",
+    "subject": "Question re: Nuclease-Free Water – RNA pellet resuspension suitability",
+    "body": "We are using Nuclease-Free Water (Cat# AM9937) to resuspend RNA pellets following TRIzol-based extraction, heated at 60°C for 10 minutes. Can you confirm whether nuclease-free water is the preferred resuspension vehicle over DEPC-treated water for samples destined for RT-qPCR, and whether the 60°C heating step poses any risk of RNA degradation if trace phenol or salt contamination is present in the pellet?",
+    "issueSummary": "The protocol uses an ambiguously described 'RNAse water' for resuspension with no catalog reference, and DEPC-treated alternatives could inhibit downstream RT-qPCR.",
     "severity": "warning"
   },
   {
-    "id": "email-008-thermo-ssc-negative-control",
-    "supplier": "Thermo Fisher Scientific",
+    "id": "email-005-thermofisher-trizol-rnasequality-assessment",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
     "contactEmail": "techsupport@thermofisher.com",
-    "subject": "Technical inquiry: 20x SSC (Cat# 15557044) - Best practices for negative controls in RNA FISH workflows",
-    "body": "Dear Thermo Fisher Technical Support Team,\n\nI am writing with a question related to negative control design in a Probe-Seq / SABER-FISH RNA labeling protocol using your 20x SSC buffer (catalog number: 15557044) as a key component of hybridization and wash buffers (Amamoto et al., 2020).\n\nThe protocol briefly mentions running a \"fluorescent oligo only\" negative control but provides limited guidance on preparation, expected signal levels, and interpretation of results. As a user new to this protocol, I need clearer guidance to establish meaningful baselines.\n\nMy specific questions are:\n1. In RNA FISH wash buffer contexts (2x SSC-based), what level of background fluorescence is typically considered acceptable for a no-probe negative control?\n2. Are there any known sources of non-specific fluorescent signal in SSC-based wash buffers that we should be aware of (e.g., salt precipitation affecting scatter or autofluorescence)?\n3. Do you have application notes or references for SABER-FISH or smFISH workflows using your SSC reagents that include negative control guidance?\n4. Should the SSC concentration in wash steps be adjusted when optimizing signal-to-noise ratio in RNA FISH on dissociated cells?\n\nThank you for any guidance you can provide.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The protocol lacks specific guidance on negative control preparation and expected results for the SABER-FISH RNA labeling workflow.",
-    "severity": "info"
-  },
-  {
-    "id": "email-009-milliporesigma-bsa-cell-coating",
-    "supplier": "MilliporeSigma / Merck",
-    "contactEmail": "techservice@merckgroup.com",
-    "subject": "Technical inquiry: BSA (Cat# A9418) - Optimal concentration for preventing cell adhesion in FACS collection buffer",
-    "body": "Dear MilliporeSigma Technical Support Team,\n\nI am writing regarding your Bovine Serum Albumin (catalog number: A9418), used as a component of the FACS Collection Solution (BSA/PBS) in a Probe-Seq / SABER-FISH cell sorting protocol (Amamoto et al., 2020).\n\nIn this protocol, BSA/PBS is used both as the FACS collection buffer and to coat pipette tips immediately before transferring cells, to prevent non-specific adhesion and cell loss. However, the protocol does not specify the exact concentration of BSA to use in this solution, nor does it clarify whether this grade of BSA is appropriate for downstream applications such as RNA sequencing.\n\nMy specific questions are:\n1. What BSA concentration (% w/v) in PBS do you recommend for minimizing non-specific cell adhesion to polystyrene surfaces and pipette tips during FACS workflows?\n2. Is catalog number A9418 (BSA fraction V) suitable for use in FACS collection buffers for sensitive downstream RNA-based applications, or would a lower-endotoxin or nuclease-tested grade be preferable?\n3. Does this BSA product carry any RNase contamination risk that could compromise RNA integrity in sorted cells destined for RNA sequencing?\n4. Would you recommend filter-sterilizing the BSA/PBS solution prior to use in cell sorting?\n\nThank you for your assistance.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The protocol does not specify the BSA concentration for the FACS Collection Solution, and it is unclear whether this BSA grade is suitable for RNA-sensitive downstream applications.",
+    "subject": "Question re: TRIzol Reagent – recommended purity ratio thresholds",
+    "body": "We are extracting RNA using TRIzol Reagent (Cat# 15596026) and currently only measure RNA concentration without assessing A260/A280 or A260/A230 ratios. What purity ratio thresholds do you recommend for TRIzol-extracted RNA intended for RT-qPCR and RNA-seq, and what are the most common contaminants that depress the A260/A230 ratio specifically with this reagent?",
+    "issueSummary": "RNA quality assessment is limited to concentration only, with no purity ratio measurements, risking undetected phenol or salt contamination.",
     "severity": "warning"
   },
   {
-    "id": "email-010-thermo-probe-set-optimization",
-    "supplier": "Thermo Fisher Scientific",
+    "id": "email-006-thermofisher-glycogen-coprecipitant-low-yield",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
     "contactEmail": "techsupport@thermofisher.com",
-    "subject": "Technical inquiry: SABER-FISH probe sets - Optimization of probe concentration for fluorescence intensity",
-    "body": "Dear Thermo Fisher Technical Support Team,\n\nI am writing with an optimization question related to purified probe sets used in a Probe-Seq / SABER-FISH RNA labeling protocol (Amamoto et al., 2020), in which hybridization buffers are prepared using your 20x SSC (catalog number: 15557044) and UltraPure Water (catalog number: 10977015).\n\nThe protocol notes that the standard probe amount is 1 µg per 100 µl Probe Mix (per sample pellet), but the authors observe that increasing to 2 µg improves fluorescence intensity. However, they note uncertainty about whether signal saturation has been reached at 2 µg.\n\nWhile probe sets are often custom or sourced from academic labs, I would like your guidance on general FISH probe optimization within these buffer conditions:\n1. In SSC/formamide-based hybridization buffers (40% formamide, 43 °C), what is the general relationship between probe concentration and hybridization signal — is there a predictable saturation curve?\n2. Is there a recommended approach to empirically determine the probe concentration at which signal saturation is achieved, without excessive background?\n3. Could excess probe (beyond saturation) contribute to increased non-specific background signal in FACS-based readouts?\n4. Are there technical application notes available for SABER-FISH or similar RNA FISH approaches on dissociated cells that address probe titration?\n\nThank you for any insights you can provide.\n\nBest regards,\nA Researcher",
-    "issueSummary": "The protocol notes that increasing probe concentration from 1 µg to 2 µg improves fluorescence intensity but does not provide guidance on determining saturation point or risk of excess background.",
+    "subject": "Question re: GlycoBlue Coprecipitant – use in TRIzol isopropanol precipitation",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) for RNA extraction from low-input samples and are considering adding GlycoBlue Coprecipitant (Cat# AM9516) to the isopropanol precipitation step to improve pellet visibility and recovery. What is the recommended concentration of GlycoBlue per precipitation reaction, and does its use affect downstream RT-qPCR efficiency or RNA integrity measurements on the Bioanalyzer?",
+    "issueSummary": "Low-yield samples may produce invisible or loosely adherent RNA pellets; a coprecipitant such as GlycoBlue could improve recovery but its impact on downstream assays needs confirmation.",
     "severity": "optimization"
+  },
+  {
+    "id": "email-007-thermofisher-isopropanol-precipitation-temperature",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
+    "contactEmail": "techsupport@thermofisher.com",
+    "subject": "Question re: TRIzol Reagent – isopropanol precipitation time and temperature",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) and our protocol marks the 10-minute room temperature isopropanol incubation as optional. Can you confirm whether overnight precipitation at −20°C versus 10 minutes at room temperature meaningfully improves RNA yield and pellet formation for low-abundance or small-tissue samples, and whether there is a risk of co-precipitating contaminants with extended incubation?",
+    "issueSummary": "The isopropanol incubation step is incorrectly labelled optional, and the protocol does not guide users on when extended precipitation is needed for low-yield samples.",
+    "severity": "warning"
+  },
+  {
+    "id": "email-008-sigma-chloroform-safety-fume-hood",
+    "supplier": "Sigma-Aldrich / Merck",
+    "contactEmail": "techservice@merckgroup.com",
+    "subject": "Question re: Chloroform – PPE and fume hood requirements for RNA extraction",
+    "body": "We are using chloroform (Cat# 288306) in a TRIzol-based RNA extraction protocol and our current SOP contains no safety precautions for chloroform handling. Can you confirm the minimum PPE requirements and whether all chloroform handling steps, including vortexing, must be performed inside a certified chemical fume hood to comply with safe handling guidelines for this reagent?",
+    "issueSummary": "The protocol contains no safety precautions, PPE requirements, or ventilation guidance for chloroform, a hepatotoxic volatile carcinogen.",
+    "severity": "critical"
+  },
+  {
+    "id": "email-009-sigma-isopropanol-sodium-citrate-precipitation",
+    "supplier": "Sigma-Aldrich / Merck",
+    "contactEmail": "techservice@merckgroup.com",
+    "subject": "Question re: Sodium Citrate / NaCl solution – RNA precipitation from difficult tissues",
+    "body": "We are extracting RNA from polysaccharide-rich tissues using a TRIzol-based protocol and are considering supplementing the isopropanol precipitation with a 0.8 M sodium citrate / 1.2 M NaCl solution to reduce polysaccharide co-precipitation. Can you confirm the recommended preparation and storage conditions for this solution, and whether Sigma-Aldrich supplies a ready-made formulation suitable for RNA extraction applications?",
+    "issueSummary": "RNA extraction from polysaccharide-rich tissues may require a salt-supplemented isopropanol precipitation step that is not described in the current protocol.",
+    "severity": "optimization"
+  },
+  {
+    "id": "email-010-thermofisher-ethanol-wash-rnase-contamination",
+    "supplier": "Thermo Fisher Scientific / Invitrogen",
+    "contactEmail": "techsupport@thermofisher.com",
+    "subject": "Question re: TRIzol Reagent – ethanol wash steps and RNase prevention",
+    "body": "We are using TRIzol Reagent (Cat# 15596026) and our protocol performs only a single 75% ethanol wash with no RNase decontamination steps for bench surfaces or pipettes described. Does Thermo Fisher recommend performing two consecutive ethanol washes to adequately remove guanidinium salts and phenol that inhibit reverse transcription, and what RNase decontamination reagent is recommended for bench and pipette treatment prior to extraction?",
+    "issueSummary": "The protocol performs only one ethanol wash and contains no RNase prevention measures, risking residual inhibitors and RNA degradation.",
+    "severity": "warning"
   }
 ];
