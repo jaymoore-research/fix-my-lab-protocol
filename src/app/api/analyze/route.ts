@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireAuth } from "@/lib/api-guard";
-import { searchPubMed, formatArticlesAsContext } from "@/lib/pubmed";
-import { searchCommunity, formatCommunityAsContext } from "@/lib/community";
+import { searchPubMedMultiStrategy, buildSearchQueries, formatArticlesAsContext } from "@/lib/pubmed";
+import { searchCommunityMultiStrategy, buildCommunityQueries, formatCommunityAsContext } from "@/lib/community";
 import type { DataFile } from "@/types/diagnosis";
 
 interface AnalyzeRequest {
@@ -65,25 +65,40 @@ CRITICAL — Citation and conciseness rules:
  */
 interface TokenUsage { input_tokens: number; output_tokens: number }
 
-async function extractKeywords(
+interface ProtocolInfo {
+  technique: string;
+  kit: string;
+  manufacturer: string;
+  keyReagents: string[];
+  organism: string;
+  criticalSteps: string[];
+  usage: TokenUsage;
+}
+
+async function extractProtocolInfo(
   client: Anthropic,
   protocolText: string,
-): Promise<{ technique: string; kit: string; manufacturer: string; queries: string[]; communityQuery: string; usage: TokenUsage }> {
-  const defaults = { technique: "", kit: "", manufacturer: "", queries: [] as string[], communityQuery: "", usage: { input_tokens: 0, output_tokens: 0 } };
+): Promise<ProtocolInfo> {
+  const defaults: ProtocolInfo = { technique: "", kit: "", manufacturer: "", keyReagents: [], organism: "", criticalSteps: [], usage: { input_tokens: 0, output_tokens: 0 } };
   try {
     const resp = await client.messages.create({
       model: "claude-haiku-4-5-20251001",
-      max_tokens: 400,
+      max_tokens: 500,
       messages: [{
         role: "user",
         content: `Extract from this lab protocol. Return ONLY a JSON object, no other text.
 
-{"technique":"<main technique, e.g. RNA extraction, Western blot, qPCR>","kit":"<kit name if any, empty string if none>","manufacturer":"<manufacturer if any, empty string if none>","queries":["<3-5 word PubMed search 1>","<3-5 word PubMed search 2>","<3-5 word PubMed search 3>"],"communityQuery":"<short search query for Reddit/forums about common problems with this technique>"}
+{
+  "technique": "<main technique, e.g. RNA extraction, Western blot, qPCR>",
+  "kit": "<kit name if any, empty string if none>",
+  "manufacturer": "<manufacturer if any, empty string if none>",
+  "keyReagents": ["<top 3-5 critical reagents, e.g. TRIzol, chloroform, isopropanol>"],
+  "organism": "<organism/sample type if mentioned, e.g. mouse brain, HeLa cells, E. coli>",
+  "criticalSteps": ["<2-3 steps most likely to go wrong, e.g. phase separation, RNA precipitation>"]
+}
 
-Queries should find: (1) the canonical/original method paper, (2) best practices or troubleshooting for this technique, (3) common pitfalls or optimization.
-
-Protocol (first 2000 chars):
-${protocolText.slice(0, 2000)}`,
+Protocol (first 2500 chars):
+${protocolText.slice(0, 2500)}`,
       }],
     });
     const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
@@ -96,30 +111,22 @@ ${protocolText.slice(0, 2000)}`,
 }
 
 /**
- * Fetch literature context: runs PubMed searches in parallel and
- * returns a formatted context block for the main analysis prompt.
+ * Fetch literature context using multi-strategy PubMed search.
  */
-async function fetchLiteratureContext(queries: string[]): Promise<string> {
+async function fetchLiteratureContext(info: ProtocolInfo): Promise<string> {
+  const queries = buildSearchQueries(info);
   if (queries.length === 0) return "";
-  const results = await Promise.all(
-    queries.map((q) => searchPubMed(q, 3))
-  );
-  const seen = new Set<string>();
-  const unique = results.flat().filter((a) => {
-    if (seen.has(a.pmid)) return false;
-    seen.add(a.pmid);
-    return true;
-  });
-  return formatArticlesAsContext(unique.slice(0, 8));
+  const articles = await searchPubMedMultiStrategy(queries, 10);
+  return formatArticlesAsContext(articles);
 }
 
 /**
- * Fetch community context: searches Reddit lab subreddits for
- * relevant discussions about this technique.
+ * Fetch community context using multi-strategy Reddit search.
  */
-async function fetchCommunityContext(query: string): Promise<string> {
-  if (!query) return "";
-  const threads = await searchCommunity(query, 5);
+async function fetchCommunityContext(info: ProtocolInfo): Promise<string> {
+  const queries = buildCommunityQueries(info);
+  if (queries.length === 0) return "";
+  const threads = await searchCommunityMultiStrategy(queries);
   return formatCommunityAsContext(threads);
 }
 
@@ -343,17 +350,17 @@ export async function POST(request: NextRequest) {
         let totalTokens = 0;
         controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Identifying technique...", apiCalls: ++apiCalls, agents, tokens: totalTokens }) + "\n"));
 
-        const keywords = await extractKeywords(client, text);
-        totalTokens += keywords.usage.input_tokens + keywords.usage.output_tokens;
+        const protocolInfo = await extractProtocolInfo(client, text);
+        totalTokens += protocolInfo.usage.input_tokens + protocolInfo.usage.output_tokens;
 
         // ── Phase 2: Research everything in parallel ─────────────────
         agents += 3;
         controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Researching literature, community & common issues...", apiCalls, agents, tokens: totalTokens }) + "\n"));
 
         const [literatureContext, communityContext, commonIssues] = await Promise.all([
-          fetchLiteratureContext(keywords.queries),
-          fetchCommunityContext(keywords.communityQuery || keywords.technique),
-          researchCommonIssues(client, text, keywords.technique, keywords.kit),
+          fetchLiteratureContext(protocolInfo),
+          fetchCommunityContext(protocolInfo),
+          researchCommonIssues(client, text, protocolInfo.technique, protocolInfo.kit),
         ]);
         apiCalls += 1; // researchCommonIssues makes an API call
         totalTokens += commonIssues.usage.input_tokens + commonIssues.usage.output_tokens;
@@ -380,9 +387,13 @@ export async function POST(request: NextRequest) {
           enrichedSystem += `\n\n## Known Common Issues for This Protocol Type\nUse these to inform your analysis. Do NOT cite these as sources — present insights as your own expert assessment.\n\n${commonIssues.context}`;
         }
 
-        if (keywords.kit || keywords.manufacturer) {
-          const parts = [keywords.kit, keywords.manufacturer].filter(Boolean);
-          enrichedSystem += `\n\n## Identified Kit/Manufacturer\n${parts.join(" by ")}. Compare against the standard manufacturer protocol. Flag deviations.`;
+        if (protocolInfo.kit || protocolInfo.manufacturer) {
+          const parts = [protocolInfo.kit, protocolInfo.manufacturer].filter(Boolean);
+          enrichedSystem += `\n\n## Identified Kit/Manufacturer\n${parts.join(" by ")}. Compare against the standard manufacturer protocol. Flag deviations, missing steps, or non-standard modifications.`;
+        }
+
+        if (protocolInfo.criticalSteps.length > 0) {
+          enrichedSystem += `\n\n## Critical Steps Identified\nPay special attention to these steps which are most likely to affect results:\n${protocolInfo.criticalSteps.map((s) => `- ${s}`).join("\n")}`;
         }
 
         // ── Phase 4: Main analysis with full research context ────────

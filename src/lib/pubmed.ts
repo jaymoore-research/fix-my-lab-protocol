@@ -1,9 +1,12 @@
 /**
  * Server-side PubMed search via NCBI E-utilities.
  * Returns article titles + abstracts for use as context in analysis prompts.
+ *
+ * Search strategy: multiple targeted queries run in parallel to maximise
+ * coverage of method papers, troubleshooting guides, and optimisation studies.
  */
 
-interface PubMedArticle {
+export interface PubMedArticle {
   pmid: string;
   title: string;
   authors: string[];
@@ -19,12 +22,18 @@ function parseAbstractsFromXml(xml: string): Record<string, string> {
   while ((match = articleRegex.exec(xml)) !== null) {
     const block = match[0];
     const pmidMatch = block.match(/<PMID[^>]*>(\d+)<\/PMID>/);
-    // Grab all AbstractText blocks (structured abstracts have multiple)
     const abstractParts: string[] = [];
-    const absRegex = /<AbstractText[^>]*>([\s\S]*?)<\/AbstractText>/g;
+    const absRegex = /<AbstractText[^>]*?(?:\s+Label="([^"]*)")?[^>]*>([\s\S]*?)<\/AbstractText>/g;
     let absMatch;
     while ((absMatch = absRegex.exec(block)) !== null) {
-      abstractParts.push(absMatch[1].replace(/<[^>]+>/g, "").trim());
+      const label = absMatch[1];
+      const text = absMatch[2].replace(/<[^>]+>/g, "").trim();
+      // Include label for structured abstracts so we keep Methods/Results context
+      if (label && label !== "UNLABELLED") {
+        abstractParts.push(`${label}: ${text}`);
+      } else {
+        abstractParts.push(text);
+      }
     }
     if (pmidMatch && abstractParts.length > 0) {
       abstracts[pmidMatch[1]] = abstractParts.join(" ");
@@ -60,7 +69,7 @@ function parseTitlesFromXml(xml: string): Record<string, { title: string; author
 export async function searchPubMed(query: string, maxResults = 5): Promise<PubMedArticle[]> {
   try {
     const encoded = encodeURIComponent(query);
-    const searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=${maxResults}&term=${encoded}`;
+    const searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=${maxResults}&sort=relevance&term=${encoded}`;
     const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(8_000) });
     if (!searchRes.ok) return [];
 
@@ -93,9 +102,6 @@ export async function searchPubMed(query: string, maxResults = 5): Promise<PubMe
 }
 
 /**
- * Format articles as a compact context block for an LLM prompt.
- */
-/**
  * Build a short citation key like "Chomczynski & Sacchi, 1987" from an article.
  */
 export function shortCitation(a: PubMedArticle): string {
@@ -108,13 +114,97 @@ export function shortCitation(a: PubMedArticle): string {
 /**
  * Format articles as a compact context block for an LLM prompt.
  * Each article gets a human-readable citation key.
+ * Preserves more abstract text (800 chars) to keep methods/results sections.
  */
 export function formatArticlesAsContext(articles: PubMedArticle[]): string {
   if (articles.length === 0) return "";
   const sections = articles.map((a) => {
     const cite = shortCitation(a);
-    const abs = a.abstract.length > 500 ? a.abstract.slice(0, 500) + "..." : a.abstract;
+    const abs = a.abstract.length > 800 ? a.abstract.slice(0, 800) + "..." : a.abstract;
     return `(${cite}) ${a.title} [PMID:${a.pmid}]\n${abs}`;
   });
   return sections.join("\n\n");
+}
+
+/**
+ * Generate targeted PubMed search queries for a given protocol.
+ * Returns 5-7 queries covering different angles:
+ * - Original method paper
+ * - Protocol optimisation
+ * - Troubleshooting / common errors
+ * - Reagent-specific best practices
+ * - Review articles
+ */
+export function buildSearchQueries(info: {
+  technique: string;
+  kit: string;
+  manufacturer: string;
+  keyReagents: string[];
+  organism: string;
+}): string[] {
+  const { technique, kit, manufacturer, keyReagents, organism } = info;
+  if (!technique) return [];
+
+  const queries: string[] = [];
+
+  // 1. Canonical method paper
+  queries.push(`${technique} method protocol`);
+
+  // 2. Kit-specific manufacturer protocol
+  if (kit) {
+    queries.push(`${kit} ${manufacturer || ""} protocol optimization`.trim());
+  }
+
+  // 3. Troubleshooting / common problems
+  queries.push(`${technique} troubleshooting common problems`);
+
+  // 4. Optimisation / best practices
+  queries.push(`${technique} optimization best practices`);
+
+  // 5. Review article (filtered by article type)
+  queries.push(`${technique} review[pt] protocol`);
+
+  // 6. Reagent-specific — pick the most distinctive reagent
+  if (keyReagents.length > 0) {
+    const reagent = keyReagents[0];
+    queries.push(`${reagent} ${technique} protocol`);
+  }
+
+  // 7. Organism-specific if provided
+  if (organism) {
+    queries.push(`${technique} ${organism} protocol`);
+  }
+
+  return queries;
+}
+
+/**
+ * Run multiple PubMed search strategies in parallel, deduplicate,
+ * and return the most relevant articles.
+ */
+export async function searchPubMedMultiStrategy(queries: string[], maxTotal = 10): Promise<PubMedArticle[]> {
+  if (queries.length === 0) return [];
+
+  // Run all searches in parallel (3 results each to stay fast)
+  const results = await Promise.all(
+    queries.map((q) => searchPubMed(q, 3))
+  );
+
+  // Deduplicate by PMID, keeping first occurrence (from more specific query)
+  const seen = new Set<string>();
+  const unique = results.flat().filter((a) => {
+    if (seen.has(a.pmid)) return false;
+    seen.add(a.pmid);
+    return true;
+  });
+
+  // Prioritise: articles with longer abstracts (more detail) and review articles
+  unique.sort((a, b) => {
+    const aIsReview = a.title.toLowerCase().includes("review") ? 1 : 0;
+    const bIsReview = b.title.toLowerCase().includes("review") ? 1 : 0;
+    if (aIsReview !== bIsReview) return bIsReview - aIsReview;
+    return b.abstract.length - a.abstract.length;
+  });
+
+  return unique.slice(0, maxTotal);
 }

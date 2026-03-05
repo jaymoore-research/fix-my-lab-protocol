@@ -1,6 +1,6 @@
 /**
  * Server-side Reddit community search for lab protocol discussions.
- * Returns thread titles + snippets for use as context in analysis prompts.
+ * Uses multiple search angles to find troubleshooting advice, tips, and warnings.
  */
 
 interface RedditPost {
@@ -35,9 +35,12 @@ const LAB_SUBREDDITS = [
   "biochemistry",
   "molecularbiology",
   "Wetlab",
+  "protocols",
+  "genetics",
+  "cellbiology",
 ];
 
-export async function searchCommunity(query: string, maxResults = 6): Promise<CommunityInsight[]> {
+async function searchReddit(query: string, maxResults = 4): Promise<CommunityInsight[]> {
   try {
     const subredditFilter = LAB_SUBREDDITS.map((s) => `subreddit:${s}`).join(" OR ");
     const encoded = encodeURIComponent(`(${query}) (${subredditFilter})`);
@@ -59,7 +62,7 @@ export async function searchCommunity(query: string, maxResults = 6): Promise<Co
       .map((p) => ({
         title: p.data.title,
         snippet: p.data.selftext
-          ? p.data.selftext.slice(0, 400).trim() + (p.data.selftext.length > 400 ? "..." : "")
+          ? p.data.selftext.slice(0, 600).trim() + (p.data.selftext.length > 600 ? "..." : "")
           : "",
         subreddit: p.data.subreddit,
         url: `https://www.reddit.com${p.data.permalink}`,
@@ -68,6 +71,63 @@ export async function searchCommunity(query: string, maxResults = 6): Promise<Co
   } catch {
     return [];
   }
+}
+
+/**
+ * Generate multiple community search queries for different angles.
+ */
+export function buildCommunityQueries(info: {
+  technique: string;
+  kit: string;
+  keyReagents: string[];
+}): string[] {
+  const { technique, kit, keyReagents } = info;
+  if (!technique) return [];
+
+  const queries: string[] = [];
+
+  // 1. General troubleshooting
+  queries.push(`${technique} not working help`);
+
+  // 2. Tips and advice
+  queries.push(`${technique} tips advice protocol`);
+
+  // 3. Kit-specific if applicable
+  if (kit) {
+    queries.push(`${kit} problems issues`);
+  }
+
+  // 4. Reagent-specific common issues
+  if (keyReagents.length > 0) {
+    queries.push(`${keyReagents[0]} ${technique} problem`);
+  }
+
+  return queries;
+}
+
+/**
+ * Run multiple community searches in parallel, deduplicate by thread ID,
+ * and return sorted by score.
+ */
+export async function searchCommunityMultiStrategy(queries: string[]): Promise<CommunityInsight[]> {
+  if (queries.length === 0) return [];
+
+  const results = await Promise.all(
+    queries.map((q) => searchReddit(q, 3))
+  );
+
+  // Deduplicate by URL
+  const seen = new Set<string>();
+  const unique = results.flat().filter((t) => {
+    if (seen.has(t.url)) return false;
+    seen.add(t.url);
+    return true;
+  });
+
+  // Sort by score (most upvoted = most community-validated)
+  unique.sort((a, b) => b.score - a.score);
+
+  return unique.slice(0, 8);
 }
 
 /**
