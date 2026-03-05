@@ -28,7 +28,6 @@ import {
   Check,
   Share2,
   HelpCircle,
-  Calculator,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -44,8 +43,6 @@ import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
 import { AiReferenceCard } from "@/components/results/AiReferenceCard";
 import { PubMedCard } from "@/components/results/PubMedCard";
-import { MathCheck } from "@/components/results/MathCheck";
-import type { MathCheckResult } from "@/components/results/MathCheck";
 import { LinkifiedText } from "@/components/ui/LinkifiedText";
 import type {
   AnalysisResult,
@@ -223,8 +220,6 @@ export default function Home() {
   const [productsLoading, setProductsLoading] = useState(false);
   const [potentialIssuesData, setPotentialIssuesData] = useState<PotentialIssuesResult | null>(null);
   const [potentialIssuesLoading, setPotentialIssuesLoading] = useState(false);
-  const [mathCheckData, setMathCheckData] = useState<MathCheckResult | null>(null);
-  const [mathCheckLoading, setMathCheckLoading] = useState(false);
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
   const [sourceLinks, setSourceLinks] = useState<Record<string, string>>({});
@@ -327,8 +322,6 @@ export default function Home() {
     setLiteratureLoading(false);
     setProductInfo({});
     setPotentialIssuesData(null);
-    setMathCheckData(null);
-    setMathCheckLoading(true);
     setSourceLinks({});
     setChaseEmails([]);
 
@@ -450,10 +443,6 @@ export default function Home() {
               case "potentialIssues":
                 setPotentialIssuesData({ success: true, ...obj.data });
                 setPotentialIssuesLoading(false);
-                break;
-              case "mathCheck":
-                setMathCheckData(obj.data);
-                setMathCheckLoading(false);
                 break;
               case "sourceLinks":
                 setSourceLinks(obj.data);
@@ -587,7 +576,6 @@ export default function Home() {
     setLiterature([]);
     setProductInfo({});
     setPotentialIssuesData(null);
-    setMathCheckData(null);
     setSourceLinks({});
     setChaseEmails([]);
     setError(null);
@@ -890,10 +878,6 @@ export default function Home() {
                   <Globe className="w-4 h-4 mr-1.5" />
                   Common Issues
                 </TabsTrigger>
-                <TabsTrigger value="math-check">
-                  <Calculator className="w-4 h-4 mr-1.5" />
-                  Math Check
-                </TabsTrigger>
                 <TabsTrigger value="literature">
                   <BookOpen className="w-4 h-4 mr-1.5" />
                   Literature
@@ -1044,11 +1028,6 @@ export default function Home() {
                 ) : (
                   <SectionSkeleton rows={3} />
                 )}
-              </TabsContent>
-
-              {/* Math Check */}
-              <TabsContent value="math-check">
-                <MathCheck data={mathCheckData} loading={mathCheckLoading} />
               </TabsContent>
 
               {/* Literature */}
