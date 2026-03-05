@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   FileText,
+  FileDown,
   AlertTriangle,
   CheckCircle,
   Info,
   Loader2,
   Beaker,
   Search,
-  Sparkles,
   BookOpen,
   Lightbulb,
   ExternalLink,
@@ -25,6 +25,9 @@ import {
   LogOut,
   Stethoscope,
   ScrollText,
+  Copy,
+  Check,
+  Share2,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -33,7 +36,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
-import ImprovedProtocol from "@/components/ImprovedProtocol";
+import { exportToDocx, exportToPdf, copyToClipboard } from "@/lib/export";
 import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
 import { AiReferenceCard } from "@/components/results/AiReferenceCard";
@@ -143,6 +146,7 @@ export default function Home() {
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   // Ref to avoid circular dependency: onDrop (useCallback) needs analyzeProtocol,
   // but analyzeProtocol is defined later. The ref is always current.
@@ -725,10 +729,6 @@ export default function Home() {
                   <FileSearch className="w-4 h-4 mr-1.5" />
                   Review
                 </TabsTrigger>
-                <TabsTrigger value="improved">
-                  <Sparkles className="w-4 h-4 mr-1.5" />
-                  Improved Protocol
-                </TabsTrigger>
                 <TabsTrigger value="reagents">
                   <Beaker className="w-4 h-4 mr-1.5" />
                   Reagents
@@ -806,30 +806,62 @@ export default function Home() {
                 )}
               </TabsContent>
 
-              {/* Review — Annotated Protocol */}
+              {/* Review — Annotated Protocol + Export */}
               <TabsContent value="review">
                 {analysis ? (
-                  <AnnotatedProtocol
-                    protocolText={protocolText}
-                    improvedText={analysis.improvedProtocol}
-                    issues={analysis.issues}
-                    optimizations={analysis.optimizations}
-                  />
+                  <div className="space-y-4">
+                    <AnnotatedProtocol
+                      protocolText={protocolText}
+                      improvedText={analysis.improvedProtocol}
+                      issues={analysis.issues}
+                      optimizations={analysis.optimizations}
+                    />
+
+                    {/* Export bar */}
+                    {analysis.improvedProtocol && (
+                      <Card className="p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-slate-500 mr-2">Export improved protocol:</span>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={async () => {
+                              await copyToClipboard(analysis.improvedProtocol);
+                              setCopied(true);
+                              setTimeout(() => setCopied(false), 2000);
+                            }}
+                          >
+                            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copied ? "Copied" : "Copy"}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => exportToDocx(analysis.improvedProtocol, analysis.protocolTitle)}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            Word
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => exportToPdf(analysis.improvedProtocol, analysis.protocolTitle)}
+                          >
+                            <FileDown className="w-3.5 h-3.5" />
+                            PDF
+                          </Button>
+                          {typeof navigator !== "undefined" && !!navigator.share && (
+                            <Button variant="secondary" size="sm" onClick={handleShare}>
+                              <Share2 className="w-3.5 h-3.5" />
+                              Share
+                            </Button>
+                          )}
+                        </div>
+                      </Card>
+                    )}
+                  </div>
                 ) : (
                   <SectionSkeleton rows={4} />
-                )}
-              </TabsContent>
-
-              {/* Improved Protocol */}
-              <TabsContent value="improved">
-                {analysis === null || improvedProtocol === null ? (
-                  <SectionSkeleton rows={6} />
-                ) : (
-                  <ImprovedProtocol
-                    analysis={analysis}
-                    originalText={protocolText}
-                    onShare={typeof navigator !== "undefined" && !!navigator.share ? handleShare : undefined}
-                  />
                 )}
               </TabsContent>
 
