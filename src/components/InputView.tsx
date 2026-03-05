@@ -75,7 +75,7 @@ export function InputView({
               }}
             >
               <Beaker className="w-3.5 h-3.5" />
-              Test: RNA Extraction
+              Example
             </Button>
           </div>
         </div>
