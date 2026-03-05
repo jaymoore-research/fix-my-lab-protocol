@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { requireAuth } from "@/lib/api-guard";
 import { searchPubMedMultiStrategy, buildSearchQueries, formatArticlesAsContext } from "@/lib/pubmed";
 import { searchCommunityMultiStrategy, buildCommunityQueries, formatCommunityAsContext } from "@/lib/community";
+import { fetchManufacturerProtocol } from "@/lib/manufacturer";
 import type { DataFile } from "@/types/diagnosis";
 
 interface AnalyzeRequest {
@@ -354,15 +355,36 @@ export async function POST(request: NextRequest) {
         totalTokens += protocolInfo.usage.input_tokens + protocolInfo.usage.output_tokens;
 
         // ── Phase 2: Research everything in parallel ─────────────────
-        agents += 3;
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Researching literature, community & common issues...", apiCalls, agents, tokens: totalTokens }) + "\n"));
+        apiCalls += 1; // researchCommonIssues will make a Claude API call
+        // Count expected subagents: literature search, community search, common issues research
+        // + N PubMed sub-queries + M Reddit sub-queries
+        const litQueries = buildSearchQueries(protocolInfo);
+        const communityQueries = buildCommunityQueries(protocolInfo);
+        const expectedSubAgents = 4 + litQueries.length + communityQueries.length;
 
-        const [literatureContext, communityContext, commonIssues] = await Promise.all([
-          fetchLiteratureContext(protocolInfo),
-          fetchCommunityContext(protocolInfo),
-          researchCommonIssues(client, text, protocolInfo.technique, protocolInfo.kit),
+        const emitProgress = () => {
+          controller.enqueue(encoder.encode(JSON.stringify({
+            type: "status",
+            message: "Researching literature, community, manufacturer & common issues...",
+            apiCalls, agents, tokens: totalTokens,
+          }) + "\n"));
+        };
+        emitProgress();
+
+        // Wrap each parallel task to increment agent count on completion
+        const track = <T,>(promise: Promise<T>, count = 1): Promise<T> =>
+          promise.then((result) => { agents += count; emitProgress(); return result; });
+
+        const [literatureContext, communityContext, commonIssues, manufacturerResult] = await Promise.all([
+          // Literature agent: includes N parallel PubMed searches internally
+          track(fetchLiteratureContext(protocolInfo), 1 + litQueries.length),
+          // Community agent: includes M parallel Reddit searches internally
+          track(fetchCommunityContext(protocolInfo), 1 + communityQueries.length),
+          // Common issues: single Claude API call
+          track(researchCommonIssues(client, text, protocolInfo.technique, protocolInfo.kit)),
+          // Manufacturer protocol: web search + fetch
+          track(fetchManufacturerProtocol(protocolInfo)),
         ]);
-        apiCalls += 1; // researchCommonIssues makes an API call
         totalTokens += commonIssues.usage.input_tokens + commonIssues.usage.output_tokens;
 
         // Stream potential issues data to client for the Potential Issues tab
@@ -387,7 +409,9 @@ export async function POST(request: NextRequest) {
           enrichedSystem += `\n\n## Known Common Issues for This Protocol Type\nUse these to inform your analysis. Do NOT cite these as sources — present insights as your own expert assessment.\n\n${commonIssues.context}`;
         }
 
-        if (protocolInfo.kit || protocolInfo.manufacturer) {
+        if (manufacturerResult.context) {
+          enrichedSystem += `\n\n## Manufacturer Protocol / Instructions\nThe following is from the official manufacturer documentation. Compare the user's protocol against this and flag deviations, missing steps, or non-standard modifications.\n\n${manufacturerResult.context}`;
+        } else if (protocolInfo.kit || protocolInfo.manufacturer) {
           const parts = [protocolInfo.kit, protocolInfo.manufacturer].filter(Boolean);
           enrichedSystem += `\n\n## Identified Kit/Manufacturer\n${parts.join(" by ")}. Compare against the standard manufacturer protocol. Flag deviations, missing steps, or non-standard modifications.`;
         }
