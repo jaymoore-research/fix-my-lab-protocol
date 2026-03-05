@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   const client = new Anthropic({ apiKey });
 
   const stream = client.messages.stream({
-    model: "claude-sonnet-4-6",
+    model: "claude-opus-4-6",
     max_tokens: 8192,
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: getUserPrompt(text, mode) }],
