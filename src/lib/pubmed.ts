@@ -127,6 +127,18 @@ export function formatArticlesAsContext(articles: PubMedArticle[]): string {
 }
 
 /**
+ * Build a map from citation keys (e.g. "Chomczynski & Sacchi, 1987") to PubMed URLs.
+ */
+export function buildCitationLinks(articles: PubMedArticle[]): Record<string, string> {
+  const links: Record<string, string> = {};
+  for (const a of articles) {
+    const cite = shortCitation(a);
+    links[cite] = `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`;
+  }
+  return links;
+}
+
+/**
  * Generate targeted PubMed search queries for a given protocol.
  * Returns 5-7 queries covering different angles:
  * - Original method paper

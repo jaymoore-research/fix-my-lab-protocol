@@ -46,6 +46,7 @@ import { AiReferenceCard } from "@/components/results/AiReferenceCard";
 import { PubMedCard } from "@/components/results/PubMedCard";
 import { MathCheck } from "@/components/results/MathCheck";
 import type { MathCheckResult } from "@/components/results/MathCheck";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 import type {
   AnalysisResult,
   LiteratureArticle,
@@ -111,10 +112,12 @@ function ReviewTabContent({
   analysis,
   protocolText,
   onShare,
+  sourceLinks,
 }: {
   analysis: AnalysisResult;
   protocolText: string;
   onShare: () => void;
+  sourceLinks: Record<string, string>;
 }) {
   const { workingText, updateWorkingText } = useProtocolContext();
   const [copied, setCopied] = useState(false);
@@ -169,6 +172,7 @@ function ReviewTabContent({
         issues={analysis.issues}
         optimizations={analysis.optimizations}
         onWorkingTextChange={updateWorkingText}
+        sourceLinks={sourceLinks}
       />
     </div>
   );
@@ -223,6 +227,7 @@ export default function Home() {
   const [mathCheckLoading, setMathCheckLoading] = useState(false);
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
+  const [sourceLinks, setSourceLinks] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState<string | null>(null);
   const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0, skills: 0 });
@@ -324,6 +329,7 @@ export default function Home() {
     setPotentialIssuesData(null);
     setMathCheckData(null);
     setMathCheckLoading(true);
+    setSourceLinks({});
     setChaseEmails([]);
 
     try {
@@ -448,6 +454,9 @@ export default function Home() {
               case "mathCheck":
                 setMathCheckData(obj.data);
                 setMathCheckLoading(false);
+                break;
+              case "sourceLinks":
+                setSourceLinks(obj.data);
                 break;
               case "improvedProtocol":
                 setImprovedProtocol(obj.data);
@@ -579,6 +588,7 @@ export default function Home() {
     setProductInfo({});
     setPotentialIssuesData(null);
     setMathCheckData(null);
+    setSourceLinks({});
     setChaseEmails([]);
     setError(null);
   };
@@ -915,7 +925,7 @@ export default function Home() {
                   {/* Summary */}
                   {analysis.summary && (
                     <Card>
-                      <p className="text-sm text-slate-700 leading-relaxed">{analysis.summary}</p>
+                      <p className="text-sm text-slate-700 leading-relaxed"><LinkifiedText text={analysis.summary} sourceLinks={sourceLinks} /></p>
                     </Card>
                   )}
 
@@ -990,13 +1000,13 @@ export default function Home() {
                             <Badge variant={issue.severity === "critical" ? "error" : issue.severity === "warning" ? "warning" : "info"}>
                               {issue.severity}
                             </Badge>
-                            <p className="text-sm text-slate-700 flex-1 min-w-0">{issue.description}</p>
+                            <p className="text-sm text-slate-700 flex-1 min-w-0"><LinkifiedText text={issue.description} sourceLinks={sourceLinks} /></p>
                           </div>
                         ))}
                         {generalOpts.map((opt, i) => (
                           <div key={`go-${i}`} className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white border border-slate-200">
                             <Lightbulb className="w-4 h-4 text-purple-500 flex-shrink-0" />
-                            <p className="text-sm text-slate-700 flex-1 min-w-0">{opt.description}</p>
+                            <p className="text-sm text-slate-700 flex-1 min-w-0"><LinkifiedText text={opt.description} sourceLinks={sourceLinks} /></p>
                           </div>
                         ))}
                       </div>
@@ -1020,6 +1030,7 @@ export default function Home() {
                     analysis={analysis}
                     protocolText={protocolText}
                     onShare={handleShare}
+                    sourceLinks={sourceLinks}
                   />
                 ) : (
                   <SectionSkeleton rows={4} />

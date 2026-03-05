@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireAuth } from "@/lib/api-guard";
-import { searchPubMedMultiStrategy, buildSearchQueries, formatArticlesAsContext } from "@/lib/pubmed";
+import { searchPubMedMultiStrategy, buildSearchQueries, formatArticlesAsContext, buildCitationLinks } from "@/lib/pubmed";
+import type { PubMedArticle } from "@/lib/pubmed";
 import { searchCommunityMultiStrategy, buildCommunityQueries, formatCommunityAsContext } from "@/lib/community";
+import type { CommunityInsight } from "@/lib/community";
 import { fetchManufacturerProtocol } from "@/lib/manufacturer";
 import type { DataFile } from "@/types/diagnosis";
 
@@ -114,21 +116,21 @@ ${protocolText.slice(0, 2500)}`,
 /**
  * Fetch literature context using multi-strategy PubMed search.
  */
-async function fetchLiteratureContext(info: ProtocolInfo): Promise<{ context: string; count: number }> {
+async function fetchLiteratureContext(info: ProtocolInfo): Promise<{ context: string; count: number; articles: PubMedArticle[] }> {
   const queries = buildSearchQueries(info);
-  if (queries.length === 0) return { context: "", count: 0 };
+  if (queries.length === 0) return { context: "", count: 0, articles: [] };
   const articles = await searchPubMedMultiStrategy(queries, 10);
-  return { context: formatArticlesAsContext(articles), count: articles.length };
+  return { context: formatArticlesAsContext(articles), count: articles.length, articles };
 }
 
 /**
  * Fetch community context using multi-strategy Reddit search.
  */
-async function fetchCommunityContext(info: ProtocolInfo): Promise<{ context: string; count: number }> {
+async function fetchCommunityContext(info: ProtocolInfo): Promise<{ context: string; count: number; threads: CommunityInsight[] }> {
   const queries = buildCommunityQueries(info);
-  if (queries.length === 0) return { context: "", count: 0 };
+  if (queries.length === 0) return { context: "", count: 0, threads: [] };
   const threads = await searchCommunityMultiStrategy(queries);
-  return { context: formatCommunityAsContext(threads), count: threads.length };
+  return { context: formatCommunityAsContext(threads), count: threads.length, threads };
 }
 
 /**
@@ -463,8 +465,8 @@ export async function POST(request: NextRequest) {
 
         // Compute research stats
         const papers = literatureResult.count;
-        const threads = communityResult.count;
-        const sources = papers + threads + (manufacturerResult.context ? 1 : 0);
+        const threadCount = communityResult.count;
+        const sources = papers + threadCount + (manufacturerResult.context ? 1 : 0);
         const contextWords = [
           literatureResult.context, communityResult.context,
           commonIssues.context, manufacturerResult.context,
@@ -481,6 +483,27 @@ export async function POST(request: NextRequest) {
         if (mathResult.structured) {
           controller.enqueue(encoder.encode(
             JSON.stringify({ type: "mathCheck", data: mathResult.structured }) + "\n"
+          ));
+        }
+
+        // Build and stream source links map (citation key → URL)
+        const sourceLinks: Record<string, string> = {};
+        // PubMed: "Author et al., Year" → PubMed URL
+        if (literatureResult.articles.length > 0) {
+          Object.assign(sourceLinks, buildCitationLinks(literatureResult.articles));
+        }
+        // Community: "r/subreddit" → most upvoted thread URL for that subreddit
+        for (const t of communityResult.threads) {
+          const key = `r/${t.subreddit}`;
+          if (!sourceLinks[key]) sourceLinks[key] = t.url;
+        }
+        // Manufacturer: source domain → protocol URL
+        for (const p of manufacturerResult.protocols) {
+          sourceLinks[p.source] = p.url;
+        }
+        if (Object.keys(sourceLinks).length > 0) {
+          controller.enqueue(encoder.encode(
+            JSON.stringify({ type: "sourceLinks", data: sourceLinks }) + "\n"
           ));
         }
 
@@ -514,12 +537,12 @@ export async function POST(request: NextRequest) {
         controller.enqueue(encoder.encode(JSON.stringify({
           type: "status", message: "Analysing protocol with research context...",
           apiCalls: ++apiCalls, agents, tokens: totalTokens,
-          papers, threads, sources, contextWords,
+          papers, threads: threadCount, sources, contextWords,
         }) + "\n"));
 
         const stream = client.messages.stream({
           model: "claude-sonnet-4-20250514",
-          max_tokens: 8192,
+          max_tokens: 5000,
           system: enrichedSystem,
           messages: [{ role: "user", content: getUserContent(text, mode, skillText, dataFiles, comments) }],
         });
@@ -544,7 +567,7 @@ export async function POST(request: NextRequest) {
           "Protocol parsing",
           "Technique identification",
           papers > 0 ? "PubMed search" : null,
-          threads > 0 ? "Community search" : null,
+          threadCount > 0 ? "Community search" : null,
           commonIssues.context ? "Troubleshooting research" : null,
           manufacturerResult.context ? "Manufacturer lookup" : null,
           mathResult.structured ? "Math verification" : null,
@@ -553,7 +576,7 @@ export async function POST(request: NextRequest) {
 
         controller.enqueue(encoder.encode(JSON.stringify({
           type: "stats", apiCalls, agents, tokens: totalTokens,
-          papers, threads, sources, contextWords, skills: skills.length,
+          papers, threads: threadCount, sources, contextWords, skills: skills.length,
         }) + "\n"));
         controller.close();
       } catch (err) {

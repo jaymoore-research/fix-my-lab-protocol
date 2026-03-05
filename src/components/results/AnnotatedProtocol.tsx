@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ProtocolIssue, ProtocolOptimization, TextAnnotation } from "@/types/analysis";
 import { buildAnnotations } from "@/lib/utils/textAnnotations";
+import { LinkifiedText } from "@/components/ui/LinkifiedText";
 
 interface AnnotatedProtocolProps {
   protocolText: string;
@@ -23,6 +24,7 @@ interface AnnotatedProtocolProps {
   issues: ProtocolIssue[];
   optimizations: ProtocolOptimization[];
   onWorkingTextChange?: (text: string) => void;
+  sourceLinks?: Record<string, string>;
 }
 
 type AnnotationState = "pending" | "accepted" | "ignored";
@@ -284,12 +286,16 @@ function buildMarkdownComponents(ctx: ProcessCtx) {
 
 /* ── Truncated text ───────────────────────────────────────────── */
 
-function TruncatedText({ text, limit, className }: { text: string; limit: number; className?: string }) {
+function TruncatedText({ text, limit, className, sourceLinks }: { text: string; limit: number; className?: string; sourceLinks?: Record<string, string> }) {
   const [expanded, setExpanded] = useState(false);
-  if (text.length <= limit) return <p className={className}>{text}</p>;
+  const displayText = expanded ? text : (text.length <= limit ? text : `${text.slice(0, limit).trimEnd()}…`);
+  const content = sourceLinks && Object.keys(sourceLinks).length > 0
+    ? <LinkifiedText text={displayText} sourceLinks={sourceLinks} />
+    : displayText;
+  if (text.length <= limit) return <p className={className}>{content}</p>;
   return (
     <p className={className}>
-      {expanded ? text : `${text.slice(0, limit).trimEnd()}…`}
+      {content}
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
@@ -308,6 +314,7 @@ export function AnnotatedProtocol({
   issues,
   optimizations,
   onWorkingTextChange,
+  sourceLinks,
 }: AnnotatedProtocolProps) {
   // Always use protocolText as the base — annotation excerpts are matched against
   // the original text, so the improved protocol (which rewrites those phrases) cannot
@@ -595,12 +602,13 @@ export function AnnotatedProtocol({
                     )}
                   </div>
 
-                  <TruncatedText text={ann.description} limit={200} className="text-xs text-slate-700 leading-relaxed" />
+                  <TruncatedText text={ann.description} limit={200} className="text-xs text-slate-700 leading-relaxed" sourceLinks={sourceLinks} />
 
                   <TruncatedText
                     text={`${ann.severity === "optimization" ? "Impact:" : "Fix:"} ${ann.suggestion}`}
                     limit={200}
                     className="text-xs text-slate-500 mt-1 leading-relaxed"
+                    sourceLinks={sourceLinks}
                   />
 
                   {ann.replacement && isActive && annState === "pending" && (
