@@ -9,6 +9,24 @@ import {
 import { saveAs } from "file-saver";
 import { jsPDF } from "jspdf";
 
+function parseBoldRuns(text: string): TextRun[] {
+  const runs: TextRun[] = [];
+  const boldRegex = /\*\*(.+?)\*\*/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = boldRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      runs.push(new TextRun(text.slice(lastIndex, match.index)));
+    }
+    runs.push(new TextRun({ text: match[1], bold: true }));
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    runs.push(new TextRun(text.slice(lastIndex)));
+  }
+  return runs.length > 0 ? runs : [new TextRun(text)];
+}
+
 function parseMarkdownToDocxParagraphs(markdown: string): Paragraph[] {
   const lines = markdown.split("\n");
   const paragraphs: Paragraph[] = [];
@@ -44,29 +62,13 @@ function parseMarkdownToDocxParagraphs(markdown: string): Paragraph[] {
       continue;
     }
 
-    // Bold text segments
-    const runs: TextRun[] = [];
-    const boldRegex = /\*\*(.+?)\*\*/g;
-    let lastIndex = 0;
-    let match;
-    while ((match = boldRegex.exec(trimmed)) !== null) {
-      if (match.index > lastIndex) {
-        runs.push(new TextRun(trimmed.slice(lastIndex, match.index)));
-      }
-      runs.push(new TextRun({ text: match[1], bold: true }));
-      lastIndex = match.index + match[0].length;
-    }
-    if (lastIndex < trimmed.length) {
-      runs.push(new TextRun(trimmed.slice(lastIndex)));
-    }
-
     // Bullet points
     const bulletMatch = trimmed.match(/^(\s*)[-*]\s+(.+)/);
     if (bulletMatch) {
       const indent = Math.floor(bulletMatch[1].length / 2);
       paragraphs.push(
         new Paragraph({
-          children: runs.length > 0 ? runs : [new TextRun(bulletMatch[2])],
+          children: parseBoldRuns(bulletMatch[2]),
           bullet: { level: indent },
         })
       );
@@ -78,7 +80,7 @@ function parseMarkdownToDocxParagraphs(markdown: string): Paragraph[] {
     if (numMatch) {
       paragraphs.push(
         new Paragraph({
-          children: runs.length > 0 ? runs : [new TextRun(numMatch[2])],
+          children: parseBoldRuns(numMatch[2]),
           numbering: { reference: "default-numbering", level: 0 },
         })
       );
@@ -86,7 +88,7 @@ function parseMarkdownToDocxParagraphs(markdown: string): Paragraph[] {
     }
 
     paragraphs.push(
-      new Paragraph({ children: runs.length > 0 ? runs : [new TextRun(trimmed)] })
+      new Paragraph({ children: parseBoldRuns(trimmed) })
     );
   }
 
@@ -170,6 +172,45 @@ export function exportToPdf(markdown: string, title: string) {
       pdf.setFont("helvetica", "bold");
       pdf.text(h3[1], margin, y);
       y += 7;
+      continue;
+    }
+
+    // Bullet points
+    const bulletMatch = trimmed.match(/^(\s*)[-*]\s+(.+)/);
+    if (bulletMatch) {
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      const indent = Math.min(Math.floor(bulletMatch[1].length / 2), 3);
+      const indentPx = margin + 4 + indent * 4;
+      const cleanBullet = bulletMatch[2].replace(/\*\*(.+?)\*\*/g, "$1");
+      const wrapped = pdf.splitTextToSize(cleanBullet, maxWidth - (indentPx - margin) - 4);
+      for (let wi = 0; wi < wrapped.length; wi++) {
+        if (y > 270) { pdf.addPage(); y = margin; }
+        if (wi === 0) {
+          pdf.text("\u2022", indentPx - 3, y);
+        }
+        pdf.text(wrapped[wi], indentPx + 1, y);
+        y += 5;
+      }
+      continue;
+    }
+
+    // Numbered list
+    const numMatch = trimmed.match(/^(\s*)(\d+)\.\s+(.+)/);
+    if (numMatch) {
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      const indentPx = margin + 4;
+      const cleanNum = numMatch[3].replace(/\*\*(.+?)\*\*/g, "$1");
+      const wrapped = pdf.splitTextToSize(cleanNum, maxWidth - 10);
+      for (let wi = 0; wi < wrapped.length; wi++) {
+        if (y > 270) { pdf.addPage(); y = margin; }
+        if (wi === 0) {
+          pdf.text(`${numMatch[2]}.`, indentPx - 3, y);
+        }
+        pdf.text(wrapped[wi], indentPx + 4, y);
+        y += 5;
+      }
       continue;
     }
 

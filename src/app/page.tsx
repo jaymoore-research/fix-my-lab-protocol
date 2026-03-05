@@ -856,56 +856,44 @@ export default function Home() {
                   <div className="space-y-4">
                     {/* Export bar */}
                     {analysis.improvedProtocol && (
-                      <Card className="p-4">
-                        <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Export improved protocol</h4>
-                        <ul className="space-y-2">
-                          <li className="flex items-center gap-3">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={async () => {
-                                await copyToClipboard(reviewedText ?? analysis.improvedProtocol);
-                                setCopied(true);
-                                setTimeout(() => setCopied(false), 2000);
-                              }}
-                            >
-                              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                              {copied ? "Copied" : "Copy to clipboard"}
-                            </Button>
-                          </li>
-                          <li className="flex items-center gap-3">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => exportToDocx(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                              Download as Word (.docx)
-                            </Button>
-                          </li>
-                          <li className="flex items-center gap-3">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => exportToPdf(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
-                            >
-                              <FileDown className="w-3.5 h-3.5" />
-                              Download as PDF
-                            </Button>
-                          </li>
+                      <Card className="p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-slate-500 mr-2">Export protocol:</span>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={async () => {
+                              await copyToClipboard(reviewedText ?? analysis.improvedProtocol);
+                              setCopied(true);
+                              setTimeout(() => setCopied(false), 2000);
+                            }}
+                          >
+                            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copied ? "Copied" : "Copy"}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => exportToDocx(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            Word
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => exportToPdf(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
+                          >
+                            <FileDown className="w-3.5 h-3.5" />
+                            PDF
+                          </Button>
                           {typeof navigator !== "undefined" && !!navigator.share && (
-                            <li className="flex items-center gap-3">
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
-                              <Button variant="secondary" size="sm" onClick={handleShare}>
-                                <Share2 className="w-3.5 h-3.5" />
-                                Share
-                              </Button>
-                            </li>
+                            <Button variant="secondary" size="sm" onClick={handleShare}>
+                              <Share2 className="w-3.5 h-3.5" />
+                              Share
+                            </Button>
                           )}
-                        </ul>
+                        </div>
                       </Card>
                     )}
 
