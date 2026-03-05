@@ -584,18 +584,9 @@ export default function Home() {
   const warningCount = issues?.filter((i) => i.severity === "warning").length ?? null;
   const infoCount = issues?.filter((i) => i.severity === "info").length ?? null;
 
-  // ── Auth gate ──────────────────────────────────────────────
-  if (sessionStatus === "loading") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
-        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-      </div>
-    );
-  }
-
-  if (!session) {
-    return <SignInGate />;
-  }
+  // ── Auth gate disabled — magic link verification removed for now ──
+  // if (sessionStatus === "loading") { ... }
+  // if (!session) { return <SignInGate />; }
 
   return (
     <div className="min-h-screen">
@@ -651,11 +642,15 @@ export default function Home() {
                 </Button>
               </>
             )}
-            <span className="text-xs text-slate-500 hidden sm:inline">{session.user?.email}</span>
-            <Button variant="ghost" size="sm" onClick={() => signOut()}>
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign out</span>
-            </Button>
+            {session && (
+              <>
+                <span className="text-xs text-slate-500 hidden sm:inline">{session.user?.email}</span>
+                <Button variant="ghost" size="sm" onClick={() => signOut()}>
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </header>

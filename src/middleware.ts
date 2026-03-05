@@ -2,13 +2,9 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 
-export async function middleware(request: NextRequest) {
-  // Skip auth entirely in development
-  if (process.env.NODE_ENV === "development") {
-    return NextResponse.next();
-  }
-  // In production, use NextAuth session check
-  return (auth as unknown as (req: NextRequest) => Promise<NextResponse>)(request);
+export async function middleware(_request: NextRequest) {
+  // Auth disabled — magic link verification removed for now
+  return NextResponse.next();
 }
 
 export const config = {

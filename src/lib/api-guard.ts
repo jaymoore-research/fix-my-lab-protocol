@@ -47,19 +47,8 @@ export async function requireAuth(
 ): Promise<NextResponse | null> {
   const { rateLimit = 30, rateWindow = 60_000 } = options ?? {};
 
-  // Skip auth in development
-  let userKey = "dev-user";
-  if (process.env.NODE_ENV !== "development") {
-    try {
-      const session = await auth();
-      if (!session?.user) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
-      userKey = session.user.email ?? session.user.name ?? "authenticated";
-    } catch {
-      return NextResponse.json({ error: "Auth service unavailable" }, { status: 503 });
-    }
-  }
+  // Auth disabled — magic link verification removed for now
+  const userKey = "anonymous";
 
   // Rate limit check (per-user)
   if (!checkRate(userKey, rateLimit, rateWindow)) {

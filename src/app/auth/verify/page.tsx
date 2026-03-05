@@ -16,24 +16,37 @@ function VerifyContent() {
       return;
     }
 
-    // First attempt may fail if the browser has no CSRF cookie yet (fresh tab from email client).
-    // Warm up the session by fetching CSRF, then sign in. Retry once on failure.
+    // Email clients open links in a fresh tab with no cookies.
+    // NextAuth's signIn() needs a valid CSRF cookie, which requires
+    // a round-trip to /api/auth/csrf first. We fetch it, wait for the
+    // cookie to settle, then sign in. Retry up to 2 times on failure.
     const attemptSignIn = async (retriesLeft: number): Promise<void> => {
-      // Ensure CSRF cookie is set before calling signIn
-      await fetch("/api/auth/csrf");
-      const result = await signIn("magic-link", { token, redirect: false });
-      if (result?.ok) {
-        setStatus("success");
-        window.location.href = "/";
-      } else if (retriesLeft > 0) {
-        await new Promise((r) => setTimeout(r, 500));
-        return attemptSignIn(retriesLeft - 1);
-      } else {
+      try {
+        // Fetch CSRF token — ensures the cookie is set
+        await fetch("/api/auth/csrf", { credentials: "include" });
+        // Give the browser time to persist the cookie
+        await new Promise((r) => setTimeout(r, 300));
+
+        const result = await signIn("magic-link", { token, redirect: false });
+        if (result?.ok) {
+          setStatus("success");
+          window.location.href = "/";
+        } else if (retriesLeft > 0) {
+          await new Promise((r) => setTimeout(r, 800));
+          return attemptSignIn(retriesLeft - 1);
+        } else {
+          setStatus("error");
+        }
+      } catch {
+        if (retriesLeft > 0) {
+          await new Promise((r) => setTimeout(r, 800));
+          return attemptSignIn(retriesLeft - 1);
+        }
         setStatus("error");
       }
     };
 
-    attemptSignIn(1);
+    attemptSignIn(2);
   }, [searchParams]);
 
   return (
