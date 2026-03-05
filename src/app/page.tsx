@@ -674,6 +674,11 @@ export default function Home() {
             onAnalyze={() => analyzeProtocol()}
             onLoadExample={() => {
               setProtocolText(TEST_PROTOCOL_TEXT);
+              setFileName("Example Protocol");
+              analyzeProtocol(TEST_PROTOCOL_TEXT);
+            }}
+            onLoadTest={() => {
+              setProtocolText(TEST_PROTOCOL_TEXT);
               const q = TEST_PROTOCOL_ANALYSIS;
               setProtocolMeta({ protocolTitle: q.protocolTitle, summary: q.summary });
               setSteps(q.steps);
