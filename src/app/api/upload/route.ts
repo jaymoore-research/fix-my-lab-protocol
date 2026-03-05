@@ -145,6 +145,10 @@ function getFileTypeFromBlob(name: string, mimeType: string): string | null {
   if (mimeType && SUPPORTED_TYPES[mimeType]) {
     return SUPPORTED_TYPES[mimeType];
   }
+  // Catch any image/* type not in the explicit list (e.g. mobile browsers reporting odd subtypes)
+  if (mimeType && mimeType.startsWith('image/')) {
+    return 'image';
+  }
   const ext = name.split('.').pop()?.toLowerCase();
   if (ext && ['pdf', 'docx', 'xlsx', 'xls', 'txt'].includes(ext)) {
     return ext;

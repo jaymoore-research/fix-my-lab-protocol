@@ -158,8 +158,35 @@ export default function Home() {
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Convert any image to JPEG via canvas — handles HEIC, large files, ensures Claude-compatible bytes
+  const normalizeImage = (file: File): Promise<File> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 2048;
+        let { naturalWidth: w, naturalHeight: h } = img;
+        if (w > MAX || h > MAX) {
+          if (w > h) { h = Math.round((h * MAX) / w); w = MAX; }
+          else        { w = Math.round((w * MAX) / h); h = MAX; }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => {
+          resolve(blob
+            ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" })
+            : file
+          );
+        }, "image/jpeg", 0.9);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    const file = acceptedFiles[0];
+    let file = acceptedFiles[0];
     if (!file) return;
 
     setAppState("uploading");
@@ -167,6 +194,11 @@ export default function Home() {
     setError(null);
 
     try {
+      // Normalise images to JPEG before upload (handles HEIC, oversized photos, etc.)
+      if (file.type.startsWith("image/")) {
+        file = await normalizeImage(file);
+      }
+
       const formData = new FormData();
       formData.append("file", file);
 
@@ -193,11 +225,7 @@ export default function Home() {
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
       "application/vnd.ms-excel": [".xls"],
       "text/plain": [".txt"],
-      "image/jpeg": [".jpg", ".jpeg"],
-      "image/png": [".png"],
-      "image/webp": [".webp"],
-      "image/heic": [".heic"],
-      "image/heif": [".heif"],
+      "image/*": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"],
     },
     maxFiles: 1,
     maxSize: 20 * 1024 * 1024,
@@ -545,14 +573,17 @@ export default function Home() {
               </div>
             ) : (
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  // Open mailto with the feedback content
-                  const subject = encodeURIComponent("Fix My Lab Protocol — Beta Feedback");
-                  const body = encodeURIComponent(
-                    `Name: ${feedbackName || "Anonymous"}\nEmail: ${feedbackEmail || "Not provided"}\n\n${feedbackMessage}`
-                  );
-                  window.open(`mailto:j.alex.moore@gmail.com?subject=${subject}&body=${body}`, "_blank");
+                  await fetch("/api/feedback", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      name: feedbackName,
+                      email: feedbackEmail,
+                      message: feedbackMessage,
+                    }),
+                  });
                   setFeedbackSent(true);
                 }}
                 className="px-6 py-5 space-y-4"
