@@ -229,8 +229,8 @@ export function PotentialIssues({ analysis, protocolText, prefetchedData, prefet
       body: JSON.stringify({ query, maxResults: 6 }),
     })
       .then((res) => res.json())
-      .then((data) => { if (data.success) setThreads(data.threads); })
-      .catch(() => {})
+      .then((data) => { if (data.success) setThreads(data.threads ?? []); })
+      .catch((err) => { console.error("Reddit fetch failed:", err); })
       .finally(() => setThreadsLoading(false));
   }, [issuesData]);
 
