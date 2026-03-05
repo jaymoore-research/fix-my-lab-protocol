@@ -55,7 +55,7 @@ import type {
 } from "@/types/analysis";
 import type { AnalysisReportData } from "@/types/report";
 import type { DataFile } from "@/types/diagnosis";
-import type { CommunityThread } from "@/app/api/search-community/route";
+
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
 import { HeroCanvas } from "@/components/HeroCanvas";
@@ -212,8 +212,6 @@ export default function Home() {
 
   const [literature, setLiterature] = useState<LiteratureArticle[]>([]);
   const [literatureLoading, setLiteratureLoading] = useState(false);
-  const [communityThreads, setCommunityThreads] = useState<CommunityThread[]>([]);
-  const [communityLoading, setCommunityLoading] = useState(false);
   const [productInfo, setProductInfo] = useState<Record<string, ReagentProductInfo>>({});
   const [productsLoading, setProductsLoading] = useState(false);
   const [potentialIssuesData, setPotentialIssuesData] = useState<PotentialIssuesResult | null>(null);
@@ -222,7 +220,7 @@ export default function Home() {
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState<string | null>(null);
-  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0 });
+  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0 });
 
   // Ref to avoid circular dependency: onDrop (useCallback) needs analyzeProtocol,
   // but analyzeProtocol is defined later. The ref is always current.
@@ -293,7 +291,7 @@ export default function Home() {
 
     setAppState("analyzing");
     setError(null);
-    setAnalysisStats({ apiCalls: 0, agents: 0 });
+    setAnalysisStats({ apiCalls: 0, agents: 0, tokens: 0 });
     setProtocolMeta(null);
     setSteps(null);
     setIssues(null);
@@ -304,8 +302,6 @@ export default function Home() {
     setActiveTab("analysis");
     setLiterature([]);
     setLiteratureLoading(false);
-    setCommunityThreads([]);
-    setCommunityLoading(false);
     setProductInfo({});
     setPotentialIssuesData(null);
     setChaseEmails([]);
@@ -379,7 +375,7 @@ export default function Home() {
               case "status":
                 setAnalysisStatus(obj.message);
                 if (obj.apiCalls != null || obj.agents != null) {
-                  setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0 });
+                  setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0, tokens: obj.tokens ?? 0 });
                 }
                 break;
               case "meta":
@@ -392,7 +388,6 @@ export default function Home() {
                 }
                 const searchQuery = obj.protocolTitle || text.slice(0, 100);
                 searchLiterature(searchQuery);
-                searchCommunity(searchQuery);
                 triggerSecondary();
                 break;
               case "steps":
@@ -424,6 +419,9 @@ export default function Home() {
               case "improvedProtocol":
                 setImprovedProtocol(obj.data);
                 setAppState("results");
+                break;
+              case "stats":
+                setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0, tokens: obj.tokens ?? 0 });
                 break;
             }
           } catch {
@@ -465,29 +463,6 @@ export default function Home() {
       // Literature search is non-critical
     } finally {
       setLiteratureLoading(false);
-    }
-  };
-
-  const searchCommunity = async (query: string) => {
-    setCommunityLoading(true);
-    try {
-      const res = await fetch("/api/search-community", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: `${query} protocol`, maxResults: 6 }),
-      });
-      if (!res.ok) {
-        console.warn("[community] search failed:", res.status);
-        return;
-      }
-      const data = await res.json();
-      if (data.success) {
-        setCommunityThreads(data.threads);
-      }
-    } catch (err) {
-      console.warn("[community] search error:", err);
-    } finally {
-      setCommunityLoading(false);
     }
   };
 
@@ -557,7 +532,6 @@ export default function Home() {
     setImprovedProtocol(null);
     setActiveTab("analysis");
     setLiterature([]);
-    setCommunityThreads([]);
     setProductInfo({});
     setPotentialIssuesData(null);
     setChaseEmails([]);
@@ -689,7 +663,6 @@ export default function Home() {
               setImprovedProtocol(q.improvedProtocol);
               setAppState("results");
               searchLiterature(q.protocolTitle || "RNA extraction");
-              searchCommunity(q.protocolTitle || "RNA extraction");
               setPotentialIssuesData(TEST_PROTOCOL_POTENTIAL_ISSUES);
               setPotentialIssuesLoading(false);
               setChaseEmails(TEST_PROTOCOL_CHASE_EMAILS);
@@ -717,8 +690,8 @@ export default function Home() {
                 const researchDone = analysisStatus === "Analysing protocol with research context..." || !!protocolMeta;
                 const items = [
                   { label: "Reading protocol", done: techniqueIdentified },
-                  { label: "Identifying steps", done: !!steps },
                   { label: "Identifying technique", done: techniqueIdentified },
+                  { label: "Identifying steps", done: !!steps },
                   { label: "Searching literature", done: researchDone },
                   { label: "Reading community forums", done: researchDone },
                   { label: "Finding issues (with citations)", done: !!issues },
@@ -735,6 +708,9 @@ export default function Home() {
                       )}
                       {analysisStats.agents > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.agents} agent{analysisStats.agents !== 1 ? "s" : ""}</p>
+                      )}
+                      {analysisStats.tokens > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.tokens.toLocaleString()} tokens</p>
                       )}
                     </div>
                     {items.map(({ label, done }) => (
@@ -1042,54 +1018,6 @@ export default function Home() {
               {/* Community */}
               <TabsContent value="community">
                 <div className="space-y-6">
-                  {/* Reddit discussions */}
-                  <section className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <svg className="w-5 h-5 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/>
-                      </svg>
-                      <h3 className="text-base font-semibold text-slate-900">Reddit Discussions</h3>
-                      <span className="text-xs text-slate-400">from r/labrats, r/biochemistry &amp; related</span>
-                      {communityLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 ml-1" />}
-                    </div>
-                    {communityLoading ? (
-                      <Card>
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Searching Reddit lab communities...</span>
-                        </div>
-                      </Card>
-                    ) : communityThreads.length === 0 ? (
-                      <Card>
-                        <p className="text-sm text-slate-500">No relevant threads found.</p>
-                      </Card>
-                    ) : (
-                      <div className="grid sm:grid-cols-2 gap-2">
-                        {communityThreads.map((thread) => (
-                          <Card key={thread.id} className="p-4">
-                            <a
-                              href={thread.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm font-medium text-slate-800 hover:text-orange-600 inline-flex items-start gap-1 group"
-                            >
-                              {thread.title}
-                              <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                            </a>
-                            {thread.snippet && (
-                              <p className="text-xs text-slate-500 mt-1 line-clamp-2">{thread.snippet}</p>
-                            )}
-                            <div className="flex items-center gap-3 mt-2">
-                              <span className="text-xs font-medium text-orange-500">r/{thread.subreddit}</span>
-                              <span className="text-xs text-slate-400">{thread.score} upvotes</span>
-                              <span className="text-xs text-slate-400">{thread.numComments} comments</span>
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-
                   {/* ResearchGate */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
