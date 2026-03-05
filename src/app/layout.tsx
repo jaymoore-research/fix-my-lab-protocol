@@ -34,6 +34,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${inter.variable} ${jetbrainsMono.variable} ${sourceSerif.variable} antialiased font-sans`}>
         <SessionWrapper>{children}</SessionWrapper>
+        <Analytics />
       </body>
     </html>
   );
