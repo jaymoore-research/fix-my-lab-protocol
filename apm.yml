@@ -4,11 +4,10 @@ description: APM project for fix-my-lab-protocol
 author: Jay Moore
 dependencies:
   apm:
-  - anthropics/skills
   - anthropics/skills/skills/algorithmic-art
-  - anthropics/life-sciences
   - anthropics/skills/skills/xlsx
   - anthropics/skills/skills/pdf
   - anthropics/skills/skills/docx
+  - anthropics/skills/skills/pptx
   mcp: []
 scripts: {}

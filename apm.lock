@@ -1,7 +1,12 @@
 lockfile_version: '1'
-generated_at: '2026-03-05T11:29:23.050300+00:00'
+generated_at: '2026-03-05T11:37:28.689854+00:00'
 apm_version: 0.7.4
 dependencies:
+- repo_url: anthropics/skills
+  host: github.com
+  resolved_commit: 7029232b9212482c0476da354b83364bd28fab2f
+  virtual_path: skills/algorithmic-art
+  is_virtual: true
 - repo_url: anthropics/skills
   host: github.com
   resolved_commit: 7029232b9212482c0476da354b83364bd28fab2f
@@ -11,6 +16,11 @@ dependencies:
   host: github.com
   resolved_commit: 7029232b9212482c0476da354b83364bd28fab2f
   virtual_path: skills/pdf
+  is_virtual: true
+- repo_url: anthropics/skills
+  host: github.com
+  resolved_commit: 7029232b9212482c0476da354b83364bd28fab2f
+  virtual_path: skills/pptx
   is_virtual: true
 - repo_url: anthropics/skills
   host: github.com

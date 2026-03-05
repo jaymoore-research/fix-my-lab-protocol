@@ -6,3 +6,8 @@ body {
   background: #f8fafc;
   color: #0f172a;
 }
+
+@media print {
+  .no-print { display: none !important; }
+  .report-document { max-height: none !important; overflow: visible !important; }
+}

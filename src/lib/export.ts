@@ -192,6 +192,130 @@ export function exportToPdf(markdown: string, title: string) {
   pdf.save(`${safeName || "Improved Protocol"}.pdf`);
 }
 
+export async function exportDiagnosisReport({
+  protocolTitle,
+  experimentSummary,
+  dataInterpretations,
+  diagnosedProblems,
+  possibleSolutions,
+  updatedProtocol,
+}: {
+  protocolTitle?: string;
+  experimentSummary?: string;
+  dataInterpretations?: { file: string; summary: string; concerns: string[] }[];
+  diagnosedProblems?: { title: string; evidence: string; likelyCause: string; severity: string; relatedProtocolStep: number | null }[];
+  possibleSolutions?: { problem: string; solutions: string[]; protocolChanges: string | null }[];
+  updatedProtocol?: string;
+}) {
+  const title = protocolTitle || "Experiment Report";
+  const children: Paragraph[] = [];
+
+  // Title
+  children.push(
+    new Paragraph({
+      text: `Experiment Report: ${title}`,
+      heading: HeadingLevel.TITLE,
+      spacing: { after: 200 },
+    })
+  );
+
+  // Generated date
+  children.push(
+    new Paragraph({
+      children: [
+        new TextRun({ text: `Generated: ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`, italics: true, color: "666666" }),
+      ],
+      spacing: { after: 300 },
+    })
+  );
+
+  // What happened
+  if (experimentSummary) {
+    children.push(new Paragraph({ text: "Summary of what happened", heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 200 } }));
+    children.push(new Paragraph({ text: experimentSummary, spacing: { after: 200 } }));
+  }
+
+  // Data Review
+  if (dataInterpretations && dataInterpretations.length > 0) {
+    children.push(new Paragraph({ text: "Data Review", heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 200 } }));
+    for (const di of dataInterpretations) {
+      children.push(new Paragraph({ children: [new TextRun({ text: di.file, bold: true })], spacing: { before: 200 } }));
+      children.push(new Paragraph({ text: di.summary, spacing: { after: 100 } }));
+      if (di.concerns.length > 0) {
+        children.push(new Paragraph({ children: [new TextRun({ text: "Concerns:", bold: true })], spacing: { before: 100 } }));
+        for (const c of di.concerns) {
+          children.push(new Paragraph({ text: c, bullet: { level: 0 } }));
+        }
+      }
+    }
+  }
+
+  // Evaluation (problems)
+  if (diagnosedProblems && diagnosedProblems.length > 0) {
+    children.push(new Paragraph({ text: "Evaluation", heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 200 } }));
+    for (const prob of diagnosedProblems) {
+      const severityLabel = prob.severity.charAt(0).toUpperCase() + prob.severity.slice(1);
+      children.push(new Paragraph({
+        children: [
+          new TextRun({ text: `[${severityLabel}] `, bold: true, color: prob.severity === "high" ? "CC0000" : prob.severity === "medium" ? "CC8800" : "0066CC" }),
+          new TextRun({ text: prob.title, bold: true }),
+          ...(prob.relatedProtocolStep ? [new TextRun({ text: ` (Step ${prob.relatedProtocolStep})`, color: "888888" })] : []),
+        ],
+        spacing: { before: 200 },
+      }));
+      children.push(new Paragraph({
+        children: [new TextRun({ text: "Evidence: ", bold: true }), new TextRun(prob.evidence)],
+        spacing: { after: 50 },
+      }));
+      children.push(new Paragraph({
+        children: [new TextRun({ text: "Likely cause: ", bold: true }), new TextRun(prob.likelyCause)],
+        spacing: { after: 150 },
+      }));
+    }
+  }
+
+  // Solutions
+  if (possibleSolutions && possibleSolutions.length > 0) {
+    children.push(new Paragraph({ text: "Solutions", heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 200 } }));
+    for (const sol of possibleSolutions) {
+      children.push(new Paragraph({ children: [new TextRun({ text: sol.problem, bold: true })], spacing: { before: 200 } }));
+      for (const s of sol.solutions) {
+        children.push(new Paragraph({ text: s, bullet: { level: 0 } }));
+      }
+      if (sol.protocolChanges) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: "Protocol change: ", bold: true, italics: true }), new TextRun({ text: sol.protocolChanges, italics: true })],
+          spacing: { before: 100, after: 100 },
+        }));
+      }
+    }
+  }
+
+  // Updated Protocol
+  if (updatedProtocol) {
+    children.push(new Paragraph({ text: "Updated Protocol", heading: HeadingLevel.HEADING_1, spacing: { before: 400, after: 200 } }));
+    children.push(...parseMarkdownToDocxParagraphs(updatedProtocol));
+  }
+
+  const doc = new Document({
+    numbering: {
+      config: [
+        {
+          reference: "default-numbering",
+          levels: [
+            { level: 0, format: "decimal" as const, text: "%1.", alignment: AlignmentType.START },
+          ],
+        },
+      ],
+    },
+    sections: [{ children }],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const safeName = title.replace(/[^a-zA-Z0-9-_ ]/g, "").slice(0, 60);
+  saveAs(blob, `${safeName} - Experiment Report.docx`);
+}
+
 export function copyToClipboard(text: string): Promise<void> {
   return navigator.clipboard.writeText(text);
 }
