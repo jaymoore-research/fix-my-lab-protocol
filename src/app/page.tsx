@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef } from "react";
+import { useSession, signIn, signOut } from "next-auth/react";
 import { useDropzone } from "react-dropzone";
 import {
   Upload,
@@ -28,6 +29,7 @@ import {
   FlaskConical,
   Share2,
   Camera,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -111,6 +113,7 @@ function SectionSkeleton({ rows = 3 }: { rows?: number }) {
 }
 
 export default function Home() {
+  const { data: session, status: sessionStatus } = useSession();
   const [appState, setAppState] = useState<AppState>("input");
   const [betaBannerVisible, setBetaBannerVisible] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -510,6 +513,34 @@ export default function Home() {
   const warningCount = issues?.filter((i) => i.severity === "warning").length ?? null;
   const infoCount = issues?.filter((i) => i.severity === "info").length ?? null;
 
+  // ── Auth gate ──────────────────────────────────────────────
+  if (sessionStatus === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
+        <div className="max-w-md mx-auto px-6 text-center space-y-6">
+          <div className="w-14 h-14 rounded-xl bg-blue-600 flex items-center justify-center mx-auto">
+            <Beaker className="w-7 h-7 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Fix My Lab Protocol</h1>
+          <p className="text-slate-600">
+            AI-powered protocol analysis for UKDRI researchers. Sign in with your <strong>@ukdri.ac.uk</strong> Microsoft account to continue.
+          </p>
+          <Button variant="primary" size="lg" onClick={() => signIn("microsoft-entra-id")}>
+            Sign in with Microsoft
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <HeroCanvas />
@@ -651,19 +682,26 @@ export default function Home() {
               <p className="text-xs text-slate-500">AI-powered protocol analysis</p>
             </div>
           </div>
-          {appState === "results" && (
-            <div className="flex gap-2">
-              {typeof navigator !== "undefined" && !!navigator.share && (
-                <Button variant="secondary" size="sm" onClick={handleShare}>
-                  <Share2 className="w-3.5 h-3.5" />
-                  Share
+          <div className="flex items-center gap-2">
+            {appState === "results" && (
+              <>
+                {typeof navigator !== "undefined" && !!navigator.share && (
+                  <Button variant="secondary" size="sm" onClick={handleShare}>
+                    <Share2 className="w-3.5 h-3.5" />
+                    Share
+                  </Button>
+                )}
+                <Button variant="secondary" size="sm" onClick={reset}>
+                  New Analysis
                 </Button>
-              )}
-              <Button variant="secondary" size="sm" onClick={reset}>
-                New Analysis
-              </Button>
-            </div>
-          )}
+              </>
+            )}
+            <span className="text-xs text-slate-500 hidden sm:inline">{session.user?.email}</span>
+            <Button variant="ghost" size="sm" onClick={() => signOut()}>
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </div>
         </div>
       </header>
 
