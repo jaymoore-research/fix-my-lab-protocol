@@ -47,16 +47,18 @@ export async function requireAuth(
 ): Promise<NextResponse | null> {
   const { rateLimit = 30, rateWindow = 60_000 } = options ?? {};
 
-  // Auth check
-  let userKey = "anonymous";
-  try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Skip auth in development
+  let userKey = "dev-user";
+  if (process.env.NODE_ENV !== "development") {
+    try {
+      const session = await auth();
+      if (!session?.user) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      userKey = session.user.email ?? session.user.name ?? "authenticated";
+    } catch {
+      return NextResponse.json({ error: "Auth service unavailable" }, { status: 503 });
     }
-    userKey = session.user.email ?? session.user.name ?? "authenticated";
-  } catch {
-    return NextResponse.json({ error: "Auth service unavailable" }, { status: 503 });
   }
 
   // Rate limit check (per-user)

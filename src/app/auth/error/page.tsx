@@ -10,10 +10,9 @@ export default function AuthError() {
         <div className="w-14 h-14 rounded-xl bg-red-100 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-7 h-7 text-red-600" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-900">Access Denied</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Something went wrong</h1>
         <p className="text-slate-600">
-          Fix My Lab Protocol is restricted to <strong>@ukdri.ac.uk</strong> accounts.
-          Please sign in with your UKDRI email address.
+          We couldn&apos;t sign you in. Please try again.
         </p>
         <Button
           variant="primary"

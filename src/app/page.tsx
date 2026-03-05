@@ -1,10 +1,8 @@
 "use client";
 
-import React, { useState, useCallback, useRef, type FormEvent } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { useDropzone } from "react-dropzone";
 import {
-  Upload,
   FileText,
   AlertTriangle,
   CheckCircle,
@@ -13,13 +11,9 @@ import {
   Beaker,
   Search,
   Sparkles,
-  ClipboardPaste,
   BookOpen,
   Lightbulb,
-  ShieldAlert,
   ExternalLink,
-  ClipboardList,
-  Lock,
   FileSearch,
   Mail,
   Globe,
@@ -28,9 +22,10 @@ import {
   Send,
   FlaskConical,
   Share2,
-  Camera,
   LogOut,
+  Stethoscope,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Card } from "@/components/ui/card";
@@ -42,7 +37,6 @@ import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
 import { AiReferenceCard } from "@/components/results/AiReferenceCard";
 import { PubMedCard } from "@/components/results/PubMedCard";
-import { HighlightedText } from "@/components/ui/HighlightedText";
 import type {
   AnalysisResult,
   LiteratureArticle,
@@ -57,6 +51,10 @@ import type { CommunityThread } from "@/app/api/search-community/route";
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
 import { HeroCanvas } from "@/components/HeroCanvas";
+import { SignInGate } from "@/components/SignInGate";
+import { FeedbackModal } from "@/components/FeedbackModal";
+import { InputView } from "@/components/InputView";
+import { SectionSkeleton } from "@/components/SectionSkeleton";
 import {
   TEST_PROTOCOL_TEXT,
   TEST_PROTOCOL_ANALYSIS,
@@ -97,115 +95,11 @@ function getHighlightTerms(analysis: AnalysisResult): string[] {
 }
 
 
-/** Skeleton loader for sections still streaming in */
-function SectionSkeleton({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="space-y-3 animate-pulse">
-      {Array.from({ length: rows }).map((_, i) => (
-        <Card key={i}>
-          <div className="space-y-2">
-            <div className="h-3 bg-slate-200 rounded w-3/4" />
-            <div className="h-3 bg-slate-100 rounded w-1/2" />
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function SignInGate() {
-  const [email, setEmail] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState("");
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSending(true);
-    setError("");
-
-    const res = await fetch("/api/auth/send-magic-link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim().toLowerCase() }),
-    });
-
-    if (res.ok) {
-      setSent(true);
-    } else {
-      const data = await res.json();
-      setError(data.error || "Something went wrong.");
-    }
-    setSending(false);
-  }
-
-  if (sent) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
-        <div className="max-w-md mx-auto px-6 text-center space-y-6">
-          <div className="w-14 h-14 rounded-xl bg-green-100 flex items-center justify-center mx-auto">
-            <Mail className="w-7 h-7 text-green-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Check your email</h1>
-          <p className="text-slate-600">
-            We sent a sign-in link to <strong>{email}</strong>. Click the link to access Fix My Lab Protocol.
-          </p>
-          <p className="text-sm text-slate-400">The link expires in 15 minutes.</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
-      <div className="max-w-md mx-auto px-6 text-center space-y-6">
-        <div className="w-14 h-14 rounded-xl bg-blue-600 flex items-center justify-center mx-auto">
-          <Beaker className="w-7 h-7 text-white" />
-        </div>
-        <h1 className="text-2xl font-bold text-slate-900">Fix My Lab Protocol</h1>
-        <p className="text-slate-600">
-          AI-powered protocol analysis for UKDRI researchers. Enter your <strong>@ukdri.ac.uk</strong> email to sign in.
-        </p>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="email"
-            placeholder="you@ukdri.ac.uk"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <Button variant="primary" size="lg" type="submit" disabled={sending}>
-            {sending ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Sending...
-              </>
-            ) : (
-              <>
-                <Mail className="w-4 h-4" />
-                Send sign-in link
-              </>
-            )}
-          </Button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const { data: session, status: sessionStatus } = useSession();
   const [appState, setAppState] = useState<AppState>("input");
   const [betaBannerVisible, setBetaBannerVisible] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackName, setFeedbackName] = useState("");
-  const [feedbackEmail, setFeedbackEmail] = useState("");
-  const [feedbackMessage, setFeedbackMessage] = useState("");
-  const [feedbackSent, setFeedbackSent] = useState(false);
-  const [feedbackError, setFeedbackError] = useState("");
-  const [feedbackSending, setFeedbackSending] = useState(false);
   const [protocolText, setProtocolText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   // Per-section streaming state — null = still loading, value = ready to render
@@ -308,20 +202,6 @@ export default function Home() {
       setAppState("error");
     }
   }, []);
-
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
-    accept: {
-      "application/pdf": [".pdf"],
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
-      "application/vnd.ms-excel": [".xls"],
-      "text/plain": [".txt"],
-      "image/*": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"],
-    },
-    maxFiles: 1,
-    maxSize: 20 * 1024 * 1024,
-  });
 
   const analyzeProtocol = async (textOverride?: string) => {
     const text = textOverride || protocolText;
@@ -651,118 +531,7 @@ export default function Home() {
       )}
 
       {/* ── Feedback modal ──────────────────────────────────────── */}
-      {feedbackOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-          onClick={(e) => { if (e.target === e.currentTarget) setFeedbackOpen(false); }}
-        >
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            {/* Modal header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <FlaskConical className="w-5 h-5 text-blue-600" />
-                <h2 className="text-base font-semibold text-slate-900">Beta Feedback</h2>
-              </div>
-              <button onClick={() => setFeedbackOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {feedbackSent ? (
-              <div className="px-6 py-10 text-center">
-                <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-3" />
-                <p className="text-base font-semibold text-slate-800">Thanks for the feedback!</p>
-                <p className="text-sm text-slate-500 mt-1">It really helps improve the tool.</p>
-                <button
-                  onClick={() => { setFeedbackOpen(false); setFeedbackSent(false); setFeedbackMessage(""); setFeedbackName(""); setFeedbackEmail(""); }}
-                  className="mt-5 text-sm text-blue-600 hover:underline"
-                >
-                  Close
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  setFeedbackError("");
-                  setFeedbackSending(true);
-                  try {
-                    const res = await fetch("/api/feedback", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        name: feedbackName,
-                        email: feedbackEmail,
-                        message: feedbackMessage,
-                      }),
-                    });
-                    if (!res.ok) {
-                      const data = await res.json().catch(() => null);
-                      throw new Error(data?.error || "Failed to send feedback");
-                    }
-                    setFeedbackSent(true);
-                  } catch (err) {
-                    setFeedbackError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-                  } finally {
-                    setFeedbackSending(false);
-                  }
-                }}
-                className="px-6 py-5 space-y-4"
-              >
-                <p className="text-sm text-slate-500 leading-relaxed">
-                  Found a bug? Want a feature? Tell us anything — we read every message.
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Name (optional)</label>
-                    <input
-                      type="text"
-                      value={feedbackName}
-                      onChange={(e) => setFeedbackName(e.target.value)}
-                      placeholder="Your name"
-                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Email (optional)</label>
-                    <input
-                      type="email"
-                      value={feedbackEmail}
-                      onChange={(e) => setFeedbackEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Feedback / Feature Request <span className="text-red-400">*</span>
-                  </label>
-                  <textarea
-                    required
-                    rows={5}
-                    value={feedbackMessage}
-                    onChange={(e) => setFeedbackMessage(e.target.value)}
-                    placeholder="e.g. 'The review tab highlights the wrong step' or 'I'd love to be able to export annotated PDFs'"
-                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                  />
-                </div>
-                {feedbackError && (
-                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{feedbackError}</p>
-                )}
-                <button
-                  type="submit"
-                  disabled={feedbackSending}
-                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg py-2.5 transition-colors"
-                >
-                  <Send className="w-4 h-4" />
-                  {feedbackSending ? "Sending…" : "Send Feedback"}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
 
       {/* Header */}
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-50">
@@ -777,6 +546,12 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Link href="/how-did-it-go">
+              <Button variant="secondary" size="sm">
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">How Did It Go?</span>
+              </Button>
+            </Link>
             {appState === "results" && (
               <>
                 {typeof navigator !== "undefined" && !!navigator.share && (
@@ -802,121 +577,35 @@ export default function Home() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {/* Input State */}
         {(appState === "input" || appState === "uploading") && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            {/* Hero section */}
-            <div className="relative rounded-2xl -mx-4 sm:-mx-6 px-4 sm:px-6 py-12 mb-2">
-              <div className="text-center space-y-3">
-                <h2 className="text-3xl font-bold text-slate-900 tracking-tight">
-                  Analyse Your Lab Protocol
-                </h2>
-                <p className="text-slate-600 text-lg max-w-xl mx-auto">
-                  Upload a protocol document or paste your protocol text. Our AI will detect errors,
-                  suggest optimizations, and generate an improved version.
-                </p>
-                <div className="pt-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setProtocolText(TEST_PROTOCOL_TEXT);
-                      const q = TEST_PROTOCOL_ANALYSIS;
-                      setProtocolMeta({ protocolTitle: q.protocolTitle, summary: q.summary });
-                      setSteps(q.steps);
-                      setIssues(q.issues);
-                      setOptimizations(q.optimizations);
-                      setReferences(q.references);
-                      setReagentProducts(q.reagentProducts ?? []);
-                      setImprovedProtocol(q.improvedProtocol);
-                      setAppState("results");
-                      searchLiterature(q.protocolTitle || "RNA extraction");
-                      searchCommunity(q.protocolTitle || "RNA extraction");
-                      setPotentialIssuesData(TEST_PROTOCOL_POTENTIAL_ISSUES);
-                      setPotentialIssuesLoading(false);
-                      setChaseEmails(TEST_PROTOCOL_CHASE_EMAILS);
-                      setChaseLoading(false);
-                      if (q.reagentProducts?.length) {
-                        lookupProducts(q.reagentProducts);
-                      }
-                    }}
-                  >
-                    <Beaker className="w-3.5 h-3.5" />
-                    Test: RNA Extraction
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* File Upload */}
-            <Card>
-              <div
-                {...getRootProps()}
-                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-                  isDragActive
-                    ? "border-blue-500 bg-blue-50"
-                    : "border-slate-300 hover:border-blue-400 hover:bg-slate-50"
-                }`}
-              >
-                <input {...getInputProps()} />
-                {appState === "uploading" ? (
-                  <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
-                    <p className="text-slate-600">Extracting text from {fileName}...</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      <Upload className="w-10 h-10 text-slate-400" />
-                      <Camera className="w-7 h-7 text-slate-300" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-slate-700">
-                        Drop your protocol file here, or click to browse
-                      </p>
-                      <p className="text-sm text-slate-500 mt-1">
-                        PDF, Word, Excel, Text, or take a photo (JPEG, PNG, HEIC) — up to 20MB
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Card>
-
-            {/* Divider */}
-            <div className="flex items-center gap-4">
-              <div className="flex-1 h-px bg-slate-200" />
-              <span className="text-sm text-slate-400 font-medium">or paste your protocol</span>
-              <div className="flex-1 h-px bg-slate-200" />
-            </div>
-
-            {/* Text Input */}
-            <Card>
-              <div className="flex items-center gap-2 mb-3">
-                <ClipboardPaste className="w-4 h-4 text-slate-500" />
-                <label className="text-sm font-medium text-slate-700">Protocol Text</label>
-              </div>
-              <textarea
-                value={protocolText}
-                onChange={(e) => setProtocolText(e.target.value)}
-                placeholder={"Paste your laboratory protocol here...\n\nExample:\n1. Prepare lysis buffer: 50mM Tris-HCl pH 7.4, 150mM NaCl, 1% Triton X-100\n2. Harvest cells by centrifugation at 300g for 5 minutes\n3. Resuspend cell pellet in 500uL lysis buffer..."}
-                className="w-full h-64 p-4 rounded-lg border border-slate-300 bg-white text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-y"
-              />
-            </Card>
-
-            {/* Analyze Button */}
-            <div className="flex justify-center">
-              <Button
-                size="lg"
-                onClick={() => analyzeProtocol()}
-                disabled={!protocolText.trim()}
-              >
-                <Sparkles className="w-4 h-4" />
-                Analyse Protocol
-              </Button>
-            </div>
-          </div>
+          <InputView
+            protocolText={protocolText}
+            setProtocolText={setProtocolText}
+            uploading={appState === "uploading"}
+            fileName={fileName}
+            onFileDrop={onDrop}
+            onAnalyze={() => analyzeProtocol()}
+            onLoadExample={() => {
+              setProtocolText(TEST_PROTOCOL_TEXT);
+              const q = TEST_PROTOCOL_ANALYSIS;
+              setProtocolMeta({ protocolTitle: q.protocolTitle, summary: q.summary });
+              setSteps(q.steps);
+              setIssues(q.issues);
+              setOptimizations(q.optimizations);
+              setReferences(q.references);
+              setReagentProducts(q.reagentProducts ?? []);
+              setImprovedProtocol(q.improvedProtocol);
+              setAppState("results");
+              searchLiterature(q.protocolTitle || "RNA extraction");
+              searchCommunity(q.protocolTitle || "RNA extraction");
+              setPotentialIssuesData(TEST_PROTOCOL_POTENTIAL_ISSUES);
+              setPotentialIssuesLoading(false);
+              setChaseEmails(TEST_PROTOCOL_CHASE_EMAILS);
+              setChaseLoading(false);
+              if (q.reagentProducts?.length) {
+                lookupProducts(q.reagentProducts);
+              }
+            }}
+          />
         )}
 
         {/* Analyzing State */}

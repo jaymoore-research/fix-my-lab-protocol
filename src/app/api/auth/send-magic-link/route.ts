@@ -2,18 +2,13 @@ import { SignJWT } from "jose";
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 
-const ALLOWED_DOMAIN = "ukdri.ac.uk";
-
 export async function POST(req: Request) {
   const { email } = await req.json();
 
-  if (
-    typeof email !== "string" ||
-    !email.endsWith(`@${ALLOWED_DOMAIN}`)
-  ) {
+  if (typeof email !== "string" || !email.includes("@")) {
     return NextResponse.json(
-      { error: "Only @ukdri.ac.uk email addresses can sign in." },
-      { status: 403 }
+      { error: "Please enter a valid email address." },
+      { status: 400 }
     );
   }
 

@@ -55,12 +55,12 @@ export function SignInGate() {
         </div>
         <h1 className="text-2xl font-bold text-slate-900">Fix My Lab Protocol</h1>
         <p className="text-slate-600">
-          AI-powered protocol analysis for UKDRI researchers. Enter your <strong>@ukdri.ac.uk</strong> email to sign in.
+          AI-powered protocol analysis. Enter your email to sign in.
         </p>
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
             type="email"
-            placeholder="you@ukdri.ac.uk"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
