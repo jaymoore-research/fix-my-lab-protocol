@@ -17,14 +17,13 @@ import { buildAnnotations } from "@/lib/utils/textAnnotations";
 
 interface AnnotatedProtocolProps {
   protocolText: string;
-  improvedText?: string;
+  improvedText?: string; // accepted but not used for document base (excerpts don't survive rewriting)
   issues: ProtocolIssue[];
   optimizations: ProtocolOptimization[];
 }
 
 type AnnotationState = "pending" | "accepted" | "ignored";
 
-// TextAnnotation extended with a stable originalIdx for cross-referencing
 type IndexedAnnotation = TextAnnotation & { originalIdx: number };
 
 /* ── Colours ──────────────────────────────────────────────────── */
@@ -67,11 +66,44 @@ const SEVERITY_LABEL: Record<TextAnnotation["severity"], string> = {
 
 /* ── Helpers ──────────────────────────────────────────────────── */
 
-/** Find excerpt in text, exact then case-insensitive. */
 function findIn(text: string, excerpt: string): number {
   const i = text.indexOf(excerpt);
   if (i !== -1) return i;
   return text.toLowerCase().indexOf(excerpt.toLowerCase());
+}
+
+/**
+ * Convert plain protocol text to simple markdown so ReactMarkdown can apply
+ * heading/list structure. Text content of each line is preserved exactly so
+ * annotation excerpt matching still works against the same strings.
+ */
+function plainToMarkdown(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+
+  for (const line of lines) {
+    const t = line.trim();
+    // Blank
+    if (!t) { out.push(""); continue; }
+    // Already looks like a markdown heading
+    if (t.startsWith("#")) { out.push(line); continue; }
+    // Already a numbered or bullet markdown item
+    if (/^(\d+[\.\)]\s|[-*•–]\s)/.test(t)) { out.push(line); continue; }
+    // ALL CAPS short line → heading
+    if (t === t.toUpperCase() && /[A-Z]/.test(t) && t.length > 2 && t.length < 80) {
+      out.push(`## ${t}`); continue;
+    }
+    // Short line ending with colon (not starting with digit) → heading
+    if (t.endsWith(":") && t.length < 80 && !/^\d/.test(t)) {
+      out.push(`## ${t}`); continue;
+    }
+    // Numbered step patterns like "1. " "Step 1:" → keep, ReactMarkdown parses them as <ol>
+    if (/^(step\s*\d+[\s:]|\d+[\.\)]\s)/i.test(t)) { out.push(line); continue; }
+    // Everything else stays as-is (rendered as a paragraph by ReactMarkdown)
+    out.push(line);
+  }
+
+  return out.join("\n");
 }
 
 /* ── Text-node annotation processor ──────────────────────────── */
@@ -80,38 +112,27 @@ interface ProcessCtx {
   states: Record<number, AnnotationState>;
   activeIdx: number | null;
   allAnnotations: IndexedAnnotation[];
-  /** Maps originalIdx → the excerpt string as it appears in workingText */
+  /** Maps originalIdx → excerpt string from workingText */
   docAnnotationExcerpts: Record<number, string>;
   spanRefs: React.MutableRefObject<Map<number, HTMLElement>>;
   cardRefs: React.MutableRefObject<Map<number, HTMLDivElement>>;
   setActiveIdx: (idx: number | null) => void;
 }
 
-/**
- * Search a plain text node for annotation excerpts and wrap matches in
- * colored highlight spans. Annotations not present in this text node are
- * skipped — they may appear in a sibling node or simply not match.
- */
 function processText(text: string, ctx: ProcessCtx): React.ReactNode {
   const matches: { start: number; end: number; originalIdx: number }[] = [];
 
   for (const [idxStr, excerpt] of Object.entries(ctx.docAnnotationExcerpts)) {
     if (!excerpt) continue;
     const originalIdx = parseInt(idxStr, 10);
-    // Exact match first, case-insensitive fallback
     let pos = text.indexOf(excerpt);
     if (pos === -1) pos = text.toLowerCase().indexOf(excerpt.toLowerCase());
-    if (pos !== -1) {
-      matches.push({ start: pos, end: pos + excerpt.length, originalIdx });
-    }
+    if (pos !== -1) matches.push({ start: pos, end: pos + excerpt.length, originalIdx });
   }
 
   if (matches.length === 0) return text;
 
-  // Sort by position; prefer lower originalIdx when positions tie
   matches.sort((a, b) => a.start - b.start || a.originalIdx - b.originalIdx);
-
-  // Remove overlapping matches (keep first)
   const filtered: typeof matches = [];
   for (const m of matches) {
     const last = filtered[filtered.length - 1];
@@ -145,11 +166,8 @@ function processText(text: string, ctx: ProcessCtx): React.ReactNode {
           onClick={() => {
             const next = ctx.activeIdx === m.originalIdx ? null : m.originalIdx;
             ctx.setActiveIdx(next);
-            if (next !== null) {
-              ctx.cardRefs.current
-                .get(next)
-                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
+            if (next !== null)
+              ctx.cardRefs.current.get(next)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }}
           role="button"
           tabIndex={0}
@@ -157,11 +175,8 @@ function processText(text: string, ctx: ProcessCtx): React.ReactNode {
             if (e.key === "Enter" || e.key === " ") {
               const next = ctx.activeIdx === m.originalIdx ? null : m.originalIdx;
               ctx.setActiveIdx(next);
-              if (next !== null) {
-                ctx.cardRefs.current
-                  .get(next)
-                  ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-              }
+              if (next !== null)
+                ctx.cardRefs.current.get(next)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
           }}
         >
@@ -181,7 +196,6 @@ function processText(text: string, ctx: ProcessCtx): React.ReactNode {
   }
 
   if (cursor < text.length) parts.push(text.slice(cursor));
-
   if (parts.length === 1 && typeof parts[0] === "string") return parts[0];
   return <>{parts}</>;
 }
@@ -269,11 +283,13 @@ function buildMarkdownComponents(ctx: ProcessCtx) {
 
 export function AnnotatedProtocol({
   protocolText,
-  improvedText,
   issues,
   optimizations,
 }: AnnotatedProtocolProps) {
-  const [workingText, setWorkingText] = useState(improvedText ?? protocolText);
+  // Always use protocolText as the base — annotation excerpts are matched against
+  // the original text, so the improved protocol (which rewrites those phrases) cannot
+  // be used as the document source without losing all highlights.
+  const [workingText, setWorkingText] = useState(protocolText);
   const [states, setStates] = useState<Record<number, AnnotationState>>({});
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
@@ -281,15 +297,18 @@ export function AnnotatedProtocol({
   const spanRefs = useRef<Map<number, HTMLElement>>(new Map());
   const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
-  // Reset when a new protocol or improved text is loaded
   useEffect(() => {
-    setWorkingText(improvedText ?? protocolText);
+    setWorkingText(protocolText);
     setStates({});
     setActiveIdx(null);
     spanRefs.current.clear();
-  }, [protocolText, improvedText]);
+  }, [protocolText]);
 
-  // ── Sidebar source: computed once from original text ──────────
+  // Convert to simple markdown for structured display; text content is preserved
+  // so annotation excerpt matching still works against the same strings.
+  const markdownText = useMemo(() => plainToMarkdown(workingText), [workingText]);
+
+  // ── Sidebar source ────────────────────────────────────────────
   const allAnnotations = useMemo<IndexedAnnotation[]>(
     () =>
       buildAnnotations(protocolText, issues, optimizations).map((ann, i) => ({
@@ -299,7 +318,6 @@ export function AnnotatedProtocol({
     [protocolText, issues, optimizations]
   );
 
-  // Stable excerpts keyed by originalIdx (text in the ORIGINAL protocol)
   const excerpts = useMemo<Record<number, string>>(
     () =>
       Object.fromEntries(
@@ -311,7 +329,7 @@ export function AnnotatedProtocol({
     [allAnnotations, protocolText]
   );
 
-  // ── Document source: re-matched against workingText, pending only ──
+  // ── Document annotations: re-matched against workingText ──────
   const docAnnotations = useMemo<IndexedAnnotation[]>(() => {
     const pending = allAnnotations.filter(
       (ann) => !states[ann.originalIdx] || states[ann.originalIdx] === "pending"
@@ -326,7 +344,7 @@ export function AnnotatedProtocol({
       .filter((ann): ann is IndexedAnnotation => ann !== null);
   }, [allAnnotations, workingText, states, excerpts]);
 
-  // ── Excerpt strings from workingText (passed to text-node processor) ──
+  // Excerpt strings from workingText passed to the text-node processor
   const docAnnotationExcerpts = useMemo<Record<number, string>>(
     () =>
       Object.fromEntries(
@@ -354,22 +372,19 @@ export function AnnotatedProtocol({
     setActiveIdx(null);
   };
 
-  // ── Ignore handler ────────────────────────────────────────────
   const handleIgnore = (originalIdx: number) => {
     setStates((prev) => ({ ...prev, [originalIdx]: "ignored" }));
     setActiveIdx(null);
   };
 
-  // ── Scroll document to annotation span ────────────────────────
+  // ── Scroll to annotation span (scrolls page + inner pane) ─────
   const scrollDocToAnnotation = (originalIdx: number) => {
     const span = spanRefs.current.get(originalIdx);
     if (!span) return;
-    // scrollIntoView handles both: scrolls the page to reveal the doc pane
-    // and scrolls within the overflow container to show the span
     span.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  // ── Markdown components (rebuilt when annotation state changes) ──
+  // ── Markdown components ───────────────────────────────────────
   const markdownComponents = useMemo(
     () =>
       buildMarkdownComponents({
@@ -385,7 +400,7 @@ export function AnnotatedProtocol({
     [states, activeIdx, allAnnotations, docAnnotationExcerpts]
   );
 
-  /* ── Counts for status bar ────────────────────────────────────── */
+  /* ── Counts ───────────────────────────────────────────────────── */
   const pendingCount = allAnnotations.filter(
     (a) => !states[a.originalIdx] || states[a.originalIdx] === "pending"
   ).length;
@@ -449,7 +464,6 @@ export function AnnotatedProtocol({
         {/* Document pane */}
         <div className="lg:flex-1 w-full min-w-0">
           <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
-            {/* Toolbar */}
             <div className="px-6 py-2.5 border-b border-slate-100 bg-slate-50 flex items-center gap-2">
               <div className="flex gap-1.5">
                 <div className="w-3 h-3 rounded-full bg-slate-300" />
@@ -461,13 +475,12 @@ export function AnnotatedProtocol({
               </span>
             </div>
 
-            {/* Document body */}
             <div
               ref={docRef}
               className="px-10 py-10 max-h-[70vh] overflow-y-auto font-serif text-[15px] leading-[1.9] text-slate-700"
             >
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                {workingText}
+                {markdownText}
               </ReactMarkdown>
             </div>
           </div>
@@ -508,7 +521,6 @@ export function AnnotatedProtocol({
                 }}
               >
                 <div className="p-3">
-                  {/* Header */}
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span
@@ -537,10 +549,8 @@ export function AnnotatedProtocol({
                     )}
                   </div>
 
-                  {/* Description */}
                   <p className="text-xs text-slate-700 leading-relaxed">{ann.description}</p>
 
-                  {/* Fix / Impact */}
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                     <span className="font-medium text-slate-600">
                       {ann.severity === "optimization" ? "Impact:" : "Fix:"}
@@ -548,7 +558,6 @@ export function AnnotatedProtocol({
                     {ann.suggestion}
                   </p>
 
-                  {/* Diff — shown when card is active and pending */}
                   {ann.replacement && isActive && annState === "pending" && (
                     <div className="mt-2 rounded bg-slate-50 border border-slate-200 p-2 font-mono text-[11px] space-y-1">
                       <div className="flex items-start gap-1.5">
@@ -566,33 +575,23 @@ export function AnnotatedProtocol({
                     </div>
                   )}
 
-                  {/* Accept / Ignore buttons */}
                   {annState === "pending" && (
                     <div className="flex gap-2 mt-3">
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleAccept(originalIdx);
-                        }}
+                        onClick={(e) => { e.stopPropagation(); handleAccept(originalIdx); }}
                         className="flex-1 flex items-center justify-center gap-1 text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 border border-green-200 rounded-md py-1.5 px-2 transition-colors"
                       >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        Accept
+                        <CheckCircle className="w-3.5 h-3.5" /> Accept
                       </button>
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleIgnore(originalIdx);
-                        }}
+                        onClick={(e) => { e.stopPropagation(); handleIgnore(originalIdx); }}
                         className="flex-1 flex items-center justify-center gap-1 text-xs font-medium text-slate-500 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md py-1.5 px-2 transition-colors"
                       >
-                        <XCircle className="w-3.5 h-3.5" />
-                        Ignore
+                        <XCircle className="w-3.5 h-3.5" /> Ignore
                       </button>
                     </div>
                   )}
 
-                  {/* Undo */}
                   {annState !== "pending" && (
                     <button
                       onClick={(e) => {
@@ -613,7 +612,6 @@ export function AnnotatedProtocol({
             );
           })}
 
-          {/* All resolved */}
           {pendingCount === 0 && allAnnotations.length > 0 && (
             <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-center">
               <CheckCheck className="w-6 h-6 text-green-500 mx-auto mb-1.5" />

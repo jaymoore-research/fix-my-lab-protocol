@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import {
   Upload,
@@ -23,6 +23,11 @@ import {
   Mail,
   Globe,
   MessageSquare,
+  X,
+  Send,
+  FlaskConical,
+  Share2,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -107,6 +112,12 @@ function SectionSkeleton({ rows = 3 }: { rows?: number }) {
 
 export default function Home() {
   const [appState, setAppState] = useState<AppState>("input");
+  const [betaBannerVisible, setBetaBannerVisible] = useState(true);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackName, setFeedbackName] = useState("");
+  const [feedbackEmail, setFeedbackEmail] = useState("");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [feedbackSent, setFeedbackSent] = useState(false);
   const [protocolText, setProtocolText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   // Per-section streaming state — null = still loading, value = ready to render
@@ -182,9 +193,14 @@ export default function Home() {
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
       "application/vnd.ms-excel": [".xls"],
       "text/plain": [".txt"],
+      "image/jpeg": [".jpg", ".jpeg"],
+      "image/png": [".png"],
+      "image/webp": [".webp"],
+      "image/heic": [".heic"],
+      "image/heif": [".heif"],
     },
     maxFiles: 1,
-    maxSize: 10 * 1024 * 1024,
+    maxSize: 20 * 1024 * 1024,
   });
 
   const analyzeProtocol = async (textOverride?: string) => {
@@ -201,7 +217,9 @@ export default function Home() {
     setReagentProducts(null);
     setImprovedProtocol(null);
     setLiterature([]);
+    setLiteratureLoading(false);
     setCommunityThreads([]);
+    setCommunityLoading(false);
     setProductInfo({});
     setPotentialIssuesData(null);
     setChaseEmails([]);
@@ -262,8 +280,9 @@ export default function Home() {
                   metaReceived = true;
                   setAppState("results");
                 }
-                searchLiterature(obj.protocolTitle);
-                searchCommunity(obj.protocolTitle);
+                const searchQuery = obj.protocolTitle || text.slice(0, 100);
+                searchLiterature(searchQuery);
+                searchCommunity(searchQuery);
                 triggerSecondary();
                 break;
               case "steps":
@@ -443,6 +462,21 @@ export default function Home() {
     setError(null);
   };
 
+  const handleShare = async () => {
+    const content = improvedProtocol ?? protocolText;
+    const title = protocolMeta?.protocolTitle ?? "Lab Protocol";
+    const file = new File([content], `${title}.txt`, { type: "text/plain" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title });
+      } else {
+        await navigator.share({ title, text: content });
+      }
+    } catch {
+      // User cancelled or share not supported — no-op
+    }
+  };
+
   // null while issues section is still loading
   const criticalCount = issues?.filter((i) => i.severity === "critical").length ?? null;
   const warningCount = issues?.filter((i) => i.severity === "warning").length ?? null;
@@ -452,6 +486,128 @@ export default function Home() {
     <div className="min-h-screen">
       <HeroCanvas />
       <div className="relative z-10">
+
+      {/* ── Beta banner ─────────────────────────────────────────── */}
+      {betaBannerVisible && (
+        <div className="bg-blue-600 text-white text-sm">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-3">
+            <FlaskConical className="w-4 h-4 flex-shrink-0 opacity-80" />
+            <p className="flex-1 text-center font-medium">
+              This tool is in beta testing — your feedback shapes what we build next.
+            </p>
+            <button
+              onClick={() => setFeedbackOpen(true)}
+              className="flex-shrink-0 flex items-center gap-1.5 bg-white/20 hover:bg-white/30 border border-white/30 rounded-md px-3 py-1 text-xs font-semibold transition-colors"
+            >
+              <Send className="w-3 h-3" />
+              Give Feedback
+            </button>
+            <button
+              onClick={() => setBetaBannerVisible(false)}
+              className="flex-shrink-0 text-white/60 hover:text-white transition-colors ml-1"
+              aria-label="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Feedback modal ──────────────────────────────────────── */}
+      {feedbackOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+          onClick={(e) => { if (e.target === e.currentTarget) setFeedbackOpen(false); }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="w-5 h-5 text-blue-600" />
+                <h2 className="text-base font-semibold text-slate-900">Beta Feedback</h2>
+              </div>
+              <button onClick={() => setFeedbackOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {feedbackSent ? (
+              <div className="px-6 py-10 text-center">
+                <CheckCircle className="w-12 h-12 text-green-400 mx-auto mb-3" />
+                <p className="text-base font-semibold text-slate-800">Thanks for the feedback!</p>
+                <p className="text-sm text-slate-500 mt-1">It really helps improve the tool.</p>
+                <button
+                  onClick={() => { setFeedbackOpen(false); setFeedbackSent(false); setFeedbackMessage(""); setFeedbackName(""); setFeedbackEmail(""); }}
+                  className="mt-5 text-sm text-blue-600 hover:underline"
+                >
+                  Close
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  // Open mailto with the feedback content
+                  const subject = encodeURIComponent("Fix My Lab Protocol — Beta Feedback");
+                  const body = encodeURIComponent(
+                    `Name: ${feedbackName || "Anonymous"}\nEmail: ${feedbackEmail || "Not provided"}\n\n${feedbackMessage}`
+                  );
+                  window.open(`mailto:j.alex.moore@gmail.com?subject=${subject}&body=${body}`, "_blank");
+                  setFeedbackSent(true);
+                }}
+                className="px-6 py-5 space-y-4"
+              >
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Found a bug? Want a feature? Tell us anything — we read every message.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Name (optional)</label>
+                    <input
+                      type="text"
+                      value={feedbackName}
+                      onChange={(e) => setFeedbackName(e.target.value)}
+                      placeholder="Your name"
+                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Email (optional)</label>
+                    <input
+                      type="email"
+                      value={feedbackEmail}
+                      onChange={(e) => setFeedbackEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Feedback / Feature Request <span className="text-red-400">*</span>
+                  </label>
+                  <textarea
+                    required
+                    rows={5}
+                    value={feedbackMessage}
+                    onChange={(e) => setFeedbackMessage(e.target.value)}
+                    placeholder="e.g. 'The review tab highlights the wrong step' or 'I'd love to be able to export annotated PDFs'"
+                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg py-2.5 transition-colors"
+                >
+                  <Send className="w-4 h-4" />
+                  Send Feedback
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -465,9 +621,17 @@ export default function Home() {
             </div>
           </div>
           {appState === "results" && (
-            <Button variant="secondary" size="sm" onClick={reset}>
-              New Analysis
-            </Button>
+            <div className="flex gap-2">
+              {typeof navigator !== "undefined" && !!navigator.share && (
+                <Button variant="secondary" size="sm" onClick={handleShare}>
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share
+                </Button>
+              )}
+              <Button variant="secondary" size="sm" onClick={reset}>
+                New Analysis
+              </Button>
+            </div>
           )}
         </div>
       </header>
@@ -540,13 +704,16 @@ export default function Home() {
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3">
-                    <Upload className="w-10 h-10 text-slate-400" />
+                    <div className="flex items-center gap-2">
+                      <Upload className="w-10 h-10 text-slate-400" />
+                      <Camera className="w-7 h-7 text-slate-300" />
+                    </div>
                     <div>
                       <p className="font-medium text-slate-700">
                         Drop your protocol file here, or click to browse
                       </p>
                       <p className="text-sm text-slate-500 mt-1">
-                        PDF, Word, Excel, or Text files up to 10MB
+                        PDF, Word, Excel, Text, or take a photo (JPEG, PNG, HEIC) — up to 20MB
                       </p>
                     </div>
                   </div>
@@ -688,7 +855,7 @@ export default function Home() {
                 </TabsTrigger>
                 <TabsTrigger value="chase-for-me">
                   <Mail className="w-4 h-4 mr-1.5" />
-                  Chase for Me
+                  Customer Support
                 </TabsTrigger>
               </TabsList>
 

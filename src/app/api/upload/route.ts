@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import Anthropic from '@anthropic-ai/sdk';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB (phone photos can be large)
 
 const SUPPORTED_TYPES: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -8,6 +9,11 @@ const SUPPORTED_TYPES: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.ms-excel': 'xls',
   'text/plain': 'txt',
+  'image/jpeg': 'image',
+  'image/png': 'image',
+  'image/webp': 'image',
+  'image/heic': 'image',
+  'image/heif': 'image',
 };
 
 // Convert mammoth HTML output to structured plain text preserving list items
@@ -69,7 +75,7 @@ function normalizeProtocolText(text: string): string {
   return out.join('\n').trim();
 }
 
-async function extractText(buffer: Buffer, fileType: string): Promise<string> {
+async function extractText(buffer: Buffer, fileType: string, mimeType?: string): Promise<string> {
   switch (fileType) {
     case 'pdf': {
       const pdf = (await import('pdf-parse')).default;
@@ -97,6 +103,39 @@ async function extractText(buffer: Buffer, fileType: string): Promise<string> {
     case 'txt': {
       return normalizeProtocolText(buffer.toString('utf-8'));
     }
+    case 'image': {
+      const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+      const base64 = buffer.toString('base64');
+      // Map MIME type to Claude-supported media types; treat heic/heif as jpeg
+      const supportedMime = (mimeType === 'image/png' || mimeType === 'image/webp')
+        ? mimeType
+        : 'image/jpeg';
+      const mediaType = supportedMime as 'image/jpeg' | 'image/png' | 'image/webp';
+      const response = await client.messages.create({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 4096,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: { type: 'base64', media_type: mediaType, data: base64 },
+              },
+              {
+                type: 'text',
+                text: 'You are extracting text from a photo of a lab protocol. Preserve all numbered steps, bullet points, reagent names, concentrations, and timings exactly as written. Output plain text only.',
+              },
+            ],
+          },
+        ],
+      });
+      const extracted = response.content
+        .filter((b) => b.type === 'text')
+        .map((b) => (b as { type: 'text'; text: string }).text)
+        .join('\n');
+      return normalizeProtocolText(extracted);
+    }
     default:
       throw new Error(`Unsupported file type: ${fileType}`);
   }
@@ -109,6 +148,9 @@ function getFileTypeFromBlob(name: string, mimeType: string): string | null {
   const ext = name.split('.').pop()?.toLowerCase();
   if (ext && ['pdf', 'docx', 'xlsx', 'xls', 'txt'].includes(ext)) {
     return ext;
+  }
+  if (ext && ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'].includes(ext)) {
+    return 'image';
   }
   return null;
 }
@@ -132,7 +174,7 @@ export async function POST(request: Request) {
 
     if (size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { success: false, error: 'File size exceeds 10MB limit' },
+        { success: false, error: 'File size exceeds 20MB limit' },
         { status: 400 }
       );
     }
@@ -140,14 +182,14 @@ export async function POST(request: Request) {
     const fileType = getFileTypeFromBlob(name, type);
     if (!fileType) {
       return NextResponse.json(
-        { success: false, error: 'Unsupported file type. Supported formats: PDF, DOCX, XLSX, XLS, TXT' },
+        { success: false, error: 'Unsupported file type. Supported formats: PDF, DOCX, XLSX, XLS, TXT, JPEG, PNG, WEBP, HEIC' },
         { status: 400 }
       );
     }
 
     const arrayBuffer = await blob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const text = await extractText(buffer, fileType);
+    const text = await extractText(buffer, fileType, type);
 
     if (!text || text.trim().length === 0) {
       return NextResponse.json(
