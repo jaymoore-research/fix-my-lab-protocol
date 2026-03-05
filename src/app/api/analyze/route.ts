@@ -63,11 +63,13 @@ CRITICAL — Citation and conciseness rules:
  * Fast keyword extraction via Haiku — identifies the technique, kit,
  * manufacturer, and key reagents so we can search PubMed and community.
  */
+interface TokenUsage { input_tokens: number; output_tokens: number }
+
 async function extractKeywords(
   client: Anthropic,
   protocolText: string,
-): Promise<{ technique: string; kit: string; manufacturer: string; queries: string[]; communityQuery: string }> {
-  const defaults = { technique: "", kit: "", manufacturer: "", queries: [], communityQuery: "" };
+): Promise<{ technique: string; kit: string; manufacturer: string; queries: string[]; communityQuery: string; usage: TokenUsage }> {
+  const defaults = { technique: "", kit: "", manufacturer: "", queries: [] as string[], communityQuery: "", usage: { input_tokens: 0, output_tokens: 0 } };
   try {
     const resp = await client.messages.create({
       model: "claude-haiku-4-5-20251001",
@@ -84,9 +86,11 @@ Protocol (first 2000 chars):
 ${protocolText.slice(0, 2000)}`,
       }],
     });
+    const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
     const text = resp.content[0].type === "text" ? resp.content[0].text : "";
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) return { ...defaults, ...JSON.parse(jsonMatch[0]) };
+    if (jsonMatch) return { ...defaults, ...JSON.parse(jsonMatch[0]), usage };
+    return { ...defaults, usage };
   } catch { /* non-critical */ }
   return defaults;
 }
@@ -129,8 +133,8 @@ async function researchCommonIssues(
   protocolText: string,
   technique: string,
   kit: string,
-): Promise<{ context: string; structured: Record<string, unknown> | null }> {
-  const empty = { context: "", structured: null };
+): Promise<{ context: string; structured: Record<string, unknown> | null; usage: TokenUsage }> {
+  const empty = { context: "", structured: null, usage: { input_tokens: 0, output_tokens: 0 } };
   if (!technique) return empty;
   try {
     const resp = await client.messages.create({
@@ -171,6 +175,7 @@ ${protocolText.slice(0, 2500)}
 Generate common issues researchers encounter with this type of protocol.`,
       }],
     });
+    const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
     const text = resp.content[0].type === "text" ? resp.content[0].text : "";
     let jsonText = text.trim();
     if (jsonText.startsWith("```")) {
@@ -188,6 +193,7 @@ Generate common issues researchers encounter with this type of protocol.`,
     return {
       context: contextLines.join("\n"),
       structured: parsed,
+      usage,
     };
   } catch {
     return empty;
@@ -334,13 +340,15 @@ export async function POST(request: NextRequest) {
         // ── Phase 1: Extract keywords (fast Haiku call) ─────────────
         let apiCalls = 0;
         let agents = 0;
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Identifying technique...", apiCalls: ++apiCalls, agents }) + "\n"));
+        let totalTokens = 0;
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Identifying technique...", apiCalls: ++apiCalls, agents, tokens: totalTokens }) + "\n"));
 
         const keywords = await extractKeywords(client, text);
+        totalTokens += keywords.usage.input_tokens + keywords.usage.output_tokens;
 
         // ── Phase 2: Research everything in parallel ─────────────────
         agents += 3;
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Researching literature, community & common issues...", apiCalls, agents }) + "\n"));
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Researching literature, community & common issues...", apiCalls, agents, tokens: totalTokens }) + "\n"));
 
         const [literatureContext, communityContext, commonIssues] = await Promise.all([
           fetchLiteratureContext(keywords.queries),
@@ -348,6 +356,7 @@ export async function POST(request: NextRequest) {
           researchCommonIssues(client, text, keywords.technique, keywords.kit),
         ]);
         apiCalls += 1; // researchCommonIssues makes an API call
+        totalTokens += commonIssues.usage.input_tokens + commonIssues.usage.output_tokens;
 
         // Stream potential issues data to client for the Potential Issues tab
         if (commonIssues.structured) {
@@ -377,7 +386,7 @@ export async function POST(request: NextRequest) {
         }
 
         // ── Phase 4: Main analysis with full research context ────────
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Analysing protocol with research context...", apiCalls: ++apiCalls, agents }) + "\n"));
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Analysing protocol with research context...", apiCalls: ++apiCalls, agents, tokens: totalTokens }) + "\n"));
 
         const stream = client.messages.stream({
           model: "claude-opus-4-6",
@@ -396,10 +405,12 @@ export async function POST(request: NextRequest) {
             if (trimmed) controller.enqueue(encoder.encode(trimmed + "\n"));
           }
         });
-        await stream.finalMessage();
+        const finalMsg = await stream.finalMessage();
+        totalTokens += finalMsg.usage.input_tokens + finalMsg.usage.output_tokens;
         if (buffer.trim()) {
           controller.enqueue(encoder.encode(buffer.trim() + "\n"));
         }
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "stats", apiCalls, agents, tokens: totalTokens }) + "\n"));
         controller.close();
       } catch (err) {
         controller.error(err);
