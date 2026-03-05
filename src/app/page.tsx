@@ -28,6 +28,7 @@ import {
   Check,
   Share2,
   HelpCircle,
+  Calculator,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,8 @@ import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
 import { AiReferenceCard } from "@/components/results/AiReferenceCard";
 import { PubMedCard } from "@/components/results/PubMedCard";
+import { MathCheck } from "@/components/results/MathCheck";
+import type { MathCheckResult } from "@/components/results/MathCheck";
 import type {
   AnalysisResult,
   LiteratureArticle,
@@ -216,11 +219,13 @@ export default function Home() {
   const [productsLoading, setProductsLoading] = useState(false);
   const [potentialIssuesData, setPotentialIssuesData] = useState<PotentialIssuesResult | null>(null);
   const [potentialIssuesLoading, setPotentialIssuesLoading] = useState(false);
+  const [mathCheckData, setMathCheckData] = useState<MathCheckResult | null>(null);
+  const [mathCheckLoading, setMathCheckLoading] = useState(false);
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState<string | null>(null);
-  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0 });
+  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0, skills: 0 });
   const [analysisStartTime, setAnalysisStartTime] = useState<number | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
@@ -302,7 +307,7 @@ export default function Home() {
 
     setAppState("analyzing");
     setError(null);
-    setAnalysisStats({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0 });
+    setAnalysisStats({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0, skills: 0 });
     setAnalysisStartTime(Date.now());
     setElapsedSeconds(0);
     setProtocolMeta(null);
@@ -317,6 +322,8 @@ export default function Home() {
     setLiteratureLoading(false);
     setProductInfo({});
     setPotentialIssuesData(null);
+    setMathCheckData(null);
+    setMathCheckLoading(true);
     setChaseEmails([]);
 
     try {
@@ -438,8 +445,13 @@ export default function Home() {
                 setPotentialIssuesData({ success: true, ...obj.data });
                 setPotentialIssuesLoading(false);
                 break;
+              case "mathCheck":
+                setMathCheckData(obj.data);
+                setMathCheckLoading(false);
+                break;
               case "improvedProtocol":
                 setImprovedProtocol(obj.data);
+                setAnalysisStartTime(null);
                 setAppState("results");
                 break;
               case "stats":
@@ -448,6 +460,11 @@ export default function Home() {
                   apiCalls: obj.apiCalls ?? prev.apiCalls,
                   agents: obj.agents ?? prev.agents,
                   tokens: obj.tokens ?? prev.tokens,
+                  papers: obj.papers ?? prev.papers,
+                  threads: obj.threads ?? prev.threads,
+                  sources: obj.sources ?? prev.sources,
+                  contextWords: obj.contextWords ?? prev.contextWords,
+                  skills: obj.skills ?? prev.skills,
                 }));
                 break;
             }
@@ -561,6 +578,7 @@ export default function Home() {
     setLiterature([]);
     setProductInfo({});
     setPotentialIssuesData(null);
+    setMathCheckData(null);
     setChaseEmails([]);
     setError(null);
   };
@@ -727,7 +745,7 @@ export default function Home() {
                 const doneCount = items.filter((i) => i.done).length;
                 return (
                   <>
-                    <div className="flex items-center gap-4 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3">
                       <p className="text-xs text-slate-400">{doneCount} / {items.length} tasks</p>
                       {analysisStats.apiCalls > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.apiCalls} API call{analysisStats.apiCalls !== 1 ? "s" : ""}</p>
@@ -737,6 +755,24 @@ export default function Home() {
                       )}
                       {analysisStats.tokens > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.tokens.toLocaleString()} tokens</p>
+                      )}
+                      {analysisStats.papers > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.papers} paper{analysisStats.papers !== 1 ? "s" : ""}</p>
+                      )}
+                      {analysisStats.threads > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.threads} thread{analysisStats.threads !== 1 ? "s" : ""}</p>
+                      )}
+                      {analysisStats.sources > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.sources} source{analysisStats.sources !== 1 ? "s" : ""}</p>
+                      )}
+                      {analysisStats.contextWords > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.contextWords.toLocaleString()} context words</p>
+                      )}
+                      {analysisStats.skills > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.skills} skill{analysisStats.skills !== 1 ? "s" : ""}</p>
+                      )}
+                      {elapsedSeconds > 0 && (
+                        <p className="text-xs text-slate-400">{elapsedSeconds}s elapsed</p>
                       )}
                     </div>
                     {items.map(({ label, done }) => (
@@ -843,6 +879,10 @@ export default function Home() {
                 <TabsTrigger value="potential-issues">
                   <Globe className="w-4 h-4 mr-1.5" />
                   Common Issues
+                </TabsTrigger>
+                <TabsTrigger value="math-check">
+                  <Calculator className="w-4 h-4 mr-1.5" />
+                  Math Check
                 </TabsTrigger>
                 <TabsTrigger value="literature">
                   <BookOpen className="w-4 h-4 mr-1.5" />
@@ -993,6 +1033,11 @@ export default function Home() {
                 ) : (
                   <SectionSkeleton rows={3} />
                 )}
+              </TabsContent>
+
+              {/* Math Check */}
+              <TabsContent value="math-check">
+                <MathCheck data={mathCheckData} loading={mathCheckLoading} />
               </TabsContent>
 
               {/* Literature */}

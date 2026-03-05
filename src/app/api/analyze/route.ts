@@ -208,6 +208,77 @@ Generate common issues researchers encounter with this type of protocol.`,
   }
 }
 
+/**
+ * Verify all mathematical calculations in the protocol via Sonnet.
+ * Checks dilutions, concentrations, volumes, molar conversions, etc.
+ */
+async function verifyMath(
+  client: Anthropic,
+  protocolText: string,
+): Promise<{ structured: Record<string, unknown> | null; usage: TokenUsage }> {
+  const empty = { structured: null, usage: { input_tokens: 0, output_tokens: 0 } };
+  try {
+    const resp = await client.messages.create({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 4000,
+      system: `You are a laboratory calculations expert. Given a protocol, find EVERY numerical calculation, value, or quantitative statement and verify its correctness.
+
+Check ALL of these categories:
+- Dilution factors (e.g. 1:10, serial dilutions, stock-to-working)
+- Concentration calculations (e.g. µg/µL, ng/µL, mM, %)
+- Volume calculations (total volumes, aliquots, ratios)
+- Molarity/molar conversions (MW-based calculations)
+- Mass/weight calculations
+- Centrifuge settings (g vs rpm consistency)
+- Temperature conversions if any
+- Time/duration consistency
+- Ratios (reagent:sample, etc.)
+
+Return ONLY valid JSON:
+{
+  "summary": "<1-2 sentence overall assessment>",
+  "totalChecked": <int>,
+  "errors": <int>,
+  "warnings": <int>,
+  "verifications": [
+    {
+      "id": "<unique-id>",
+      "excerpt": "<exact text from protocol containing the calculation, <80 chars>",
+      "category": "dilution|concentration|volume|molarity|ratio|temperature|centrifuge|time|mass|other",
+      "statedValue": "<what the protocol says>",
+      "expectedValue": "<what it should be based on the math>",
+      "correct": true|false,
+      "explanation": "<1 sentence explaining the check>",
+      "step": <int|null>,
+      "severity": "error|warning|ok"
+    }
+  ]
+}
+
+Rules:
+- severity "error" = wrong calculation that would cause experiment failure
+- severity "warning" = ambiguous, unconventional, or potentially incorrect value
+- severity "ok" = verified correct
+- Include ALL verifiable calculations, not just errors
+- If a value cannot be independently verified (e.g. manufacturer-specified), mark as "ok" with explanation noting it's taken on trust
+- Be precise with units and significant figures`,
+      messages: [{
+        role: "user",
+        content: `Verify all mathematical calculations in this laboratory protocol:\n\n${protocolText.slice(0, 8000)}`,
+      }],
+    });
+    const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
+    const text = resp.content[0].type === "text" ? resp.content[0].text : "";
+    let jsonText = text.trim();
+    if (jsonText.startsWith("```")) {
+      jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
+    }
+    return { structured: JSON.parse(jsonText), usage };
+  } catch {
+    return empty;
+  }
+}
+
 function getUserContent(
   text: string,
   mode: string,
@@ -355,7 +426,7 @@ export async function POST(request: NextRequest) {
         totalTokens += protocolInfo.usage.input_tokens + protocolInfo.usage.output_tokens;
 
         // ── Phase 2: Research everything in parallel ─────────────────
-        apiCalls += 1; // researchCommonIssues will make a Claude API call
+        apiCalls += 2; // researchCommonIssues + verifyMath will make Claude API calls
         // Count expected subagents: literature search, community search, common issues research
         // + N PubMed sub-queries + M Reddit sub-queries
         const litQueries = buildSearchQueries(protocolInfo);
@@ -375,7 +446,7 @@ export async function POST(request: NextRequest) {
         const track = <T,>(promise: Promise<T>, count = 1): Promise<T> =>
           promise.then((result) => { agents += count; emitProgress(); return result; });
 
-        const [literatureResult, communityResult, commonIssues, manufacturerResult] = await Promise.all([
+        const [literatureResult, communityResult, commonIssues, manufacturerResult, mathResult] = await Promise.all([
           // Literature agent: includes N parallel PubMed searches internally
           track(fetchLiteratureContext(protocolInfo), 1 + litQueries.length),
           // Community agent: includes M parallel Reddit searches internally
@@ -384,8 +455,11 @@ export async function POST(request: NextRequest) {
           track(researchCommonIssues(client, text, protocolInfo.technique, protocolInfo.kit)),
           // Manufacturer protocol: web search + fetch
           track(fetchManufacturerProtocol(protocolInfo)),
+          // Math verification: single Claude API call
+          track(verifyMath(client, text)),
         ]);
         totalTokens += commonIssues.usage.input_tokens + commonIssues.usage.output_tokens;
+        totalTokens += mathResult.usage.input_tokens + mathResult.usage.output_tokens;
 
         // Compute research stats
         const papers = literatureResult.count;
@@ -400,6 +474,13 @@ export async function POST(request: NextRequest) {
         if (commonIssues.structured) {
           controller.enqueue(encoder.encode(
             JSON.stringify({ type: "potentialIssues", data: commonIssues.structured }) + "\n"
+          ));
+        }
+
+        // Stream math verification results to client for the Math Check tab
+        if (mathResult.structured) {
+          controller.enqueue(encoder.encode(
+            JSON.stringify({ type: "mathCheck", data: mathResult.structured }) + "\n"
           ));
         }
 
@@ -437,7 +518,7 @@ export async function POST(request: NextRequest) {
         }) + "\n"));
 
         const stream = client.messages.stream({
-          model: "claude-opus-4-6",
+          model: "claude-sonnet-4-20250514",
           max_tokens: 8192,
           system: enrichedSystem,
           messages: [{ role: "user", content: getUserContent(text, mode, skillText, dataFiles, comments) }],
@@ -458,9 +539,21 @@ export async function POST(request: NextRequest) {
         if (buffer.trim()) {
           controller.enqueue(encoder.encode(buffer.trim() + "\n"));
         }
+        // Count distinct skills used
+        const skills = [
+          "Protocol parsing",
+          "Technique identification",
+          papers > 0 ? "PubMed search" : null,
+          threads > 0 ? "Community search" : null,
+          commonIssues.context ? "Troubleshooting research" : null,
+          manufacturerResult.context ? "Manufacturer lookup" : null,
+          mathResult.structured ? "Math verification" : null,
+          "Protocol analysis",
+        ].filter(Boolean);
+
         controller.enqueue(encoder.encode(JSON.stringify({
           type: "stats", apiCalls, agents, tokens: totalTokens,
-          papers, threads, sources, contextWords,
+          papers, threads, sources, contextWords, skills: skills.length,
         }) + "\n"));
         controller.close();
       } catch (err) {
