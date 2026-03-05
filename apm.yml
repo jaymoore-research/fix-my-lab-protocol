@@ -1,0 +1,10 @@
+name: fix-my-lab-protocol
+version: 1.0.0
+description: APM project for fix-my-lab-protocol
+author: Jay Moore
+dependencies:
+  apm:
+  - anthropics/skills
+  - anthropics/skills/skills/algorithmic-art
+  mcp: []
+scripts: {}

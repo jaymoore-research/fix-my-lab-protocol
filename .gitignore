@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+# APM dependencies
+apm_modules/
+
+
+# APM integrated skills
+.github/skills/*-apm/
+# APM integrated skills
