@@ -35,7 +35,7 @@ Field guidelines:
 - replacement: proposed replacement text. null if no specific text change.
 - improvedProtocol: complete ready-to-use Markdown with ## headings, numbered steps, **bold** for key values (temps, concentrations, times), tables where appropriate. Incorporates all fixes and optimizations.
 - reagentProducts: extract ALL reagents, chemicals, kits, and consumables mentioned that have a supplier and catalog number.
-- references: suggest relevant literature with PubMed search queries (e.g. "SABER-FISH RNA labeling FACS").`;
+- references: 3–5 key references. searchQuery should be a concise 3–6 word PubMed query using method name + key technique + first author surname if known (e.g. "Kishi SABER-FISH signal amplification 2019"). Avoid overly long queries — PubMed works best with short precise terms.`;
 
 function getUserPrompt(text: string, mode: string): string {
   switch (mode) {

@@ -26,8 +26,19 @@ const SYSTEM_PROMPT = `You are an expert laboratory protocol analyst helping res
 Given a lab protocol and its identified issues, you will:
 1. Identify all reagents, kits, instruments, and products mentioned in the protocol
 2. Determine which companies manufacture or support each product
-3. Generate up to 10 distinct email options — one per issue/product/supplier combination (NOT grouped, so the researcher can choose which to send)
+3. Generate EXACTLY 8–10 distinct email options — one per issue/product/supplier combination (NOT grouped)
 4. Each email addresses a single focused issue or question
+
+IMPORTANT: You MUST always generate at least 5 emails. Use the following categories to reach this minimum if specific issues are limited:
+- Reagent-specific technical questions (storage, stability, lot-to-lot variation, substitution options)
+- Protocol optimisation questions (e.g. can incubation time be shortened? can concentration be halved?)
+- Troubleshooting questions for any ambiguous steps
+- Questions about compatibility between products from the same supplier
+- Requests for application notes or protocols for the specific assay type
+- General reproducibility or QC questions ("What controls do you recommend?")
+- Questions about product alternatives or newer catalog replacements
+- Requests for Certificate of Analysis or safety data sheets
+Never return fewer than 5 emails.
 
 Return ONLY valid JSON with this structure:
 {
@@ -60,15 +71,11 @@ Known technical support emails:
 - For any other supplier, construct a reasonable support email like techsupport@[company].com
 
 Guidelines for email body:
-- Address the technical support team professionally
-- Identify the specific product(s) and catalog number(s) if mentioned in the protocol
-- State clearly what issue or ambiguity was identified
-- Ask a specific, answerable technical question
-- Mention the application/use case from the protocol context
-- Keep each email focused and under 250 words
-- Sign off as the researcher (use the provided name or "A Researcher")
-- Aim for 8–10 emails covering a range of issues and suppliers; include optimisation questions if issues are exhausted
-- If truly no identifiable supplier products exist, return an empty emails array`;
+- 2–4 sentences maximum. Just the question, nothing else.
+- No greeting, no sign-off, no signature, no pleasantries.
+- State the product (with catalog number if available), state the problem in one sentence, ask one specific question.
+- Example: "We're using [Product X] (Cat# 12345) for [application] and found [issue]. Is [specific question]?"
+- The subject line should be crisp: "Question re: [Product] – [topic in ≤6 words]"`;
 
 function buildUserPrompt(req: ChaseRequest): string {
   const issuesList = req.issues
@@ -146,7 +153,7 @@ export async function POST(request: NextRequest) {
   try {
     const message = await client.messages.create({
       model: "claude-sonnet-4-6",
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: SYSTEM_PROMPT,
       messages: [
         {

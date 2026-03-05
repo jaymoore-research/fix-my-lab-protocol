@@ -8,6 +8,7 @@ import type { FetchedReference } from "@/app/api/fetch-reference/route";
 
 interface AiReferenceCardProps {
   ref_: ProtocolReference;
+  index: number;
 }
 
 function Skeleton() {
@@ -32,7 +33,7 @@ function Skeleton() {
   );
 }
 
-export function AiReferenceCard({ ref_ }: AiReferenceCardProps) {
+export function AiReferenceCard({ ref_, index }: AiReferenceCardProps) {
   const [fetched, setFetched] = useState<FetchedReference | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,25 +44,30 @@ export function AiReferenceCard({ ref_ }: AiReferenceCardProps) {
     if (hasFetched.current) return;
     hasFetched.current = true;
 
-    fetch("/api/fetch-reference", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: ref_.title,
-        searchQuery: ref_.searchQuery,
-        relevance: ref_.relevance,
-      }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && data.reference) {
-          setFetched(data.reference);
-        } else {
-          setError(data.error || "Not found");
-        }
+    const delay = index * 400;
+    const timer = setTimeout(() => {
+      fetch("/api/fetch-reference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: ref_.title,
+          searchQuery: ref_.searchQuery,
+          relevance: ref_.relevance,
+        }),
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.success && data.reference) {
+            setFetched(data.reference);
+          } else {
+            setError(data.error || "Not found");
+          }
+        })
+        .catch((e) => setError(e.message))
+        .finally(() => setLoading(false));
+    }, delay);
+
+    return () => clearTimeout(timer);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return <Skeleton />;

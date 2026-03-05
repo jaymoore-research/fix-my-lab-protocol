@@ -22,6 +22,7 @@ import {
   FileSearch,
   Mail,
   Globe,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,6 +33,8 @@ import ImprovedProtocol from "@/components/ImprovedProtocol";
 import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
 import { AiReferenceCard } from "@/components/results/AiReferenceCard";
+import { PubMedCard } from "@/components/results/PubMedCard";
+import { HighlightedText } from "@/components/ui/HighlightedText";
 import type {
   AnalysisResult,
   LiteratureArticle,
@@ -46,7 +49,12 @@ import type { CommunityThread } from "@/app/api/search-community/route";
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
 import { HeroCanvas } from "@/components/HeroCanvas";
-import { PROBE_SEQ_V4_TEXT, PROBE_SEQ_V4_ANALYSIS } from "@/lib/test-protocol";
+import {
+  PROBE_SEQ_V4_TEXT,
+  PROBE_SEQ_V4_ANALYSIS,
+  PROBE_SEQ_V4_POTENTIAL_ISSUES,
+  PROBE_SEQ_V4_CHASE_EMAILS,
+} from "@/lib/test-protocol";
 
 type AppState = "input" | "uploading" | "analyzing" | "results" | "error";
 
@@ -80,37 +88,6 @@ function getHighlightTerms(analysis: AnalysisResult): string[] {
   return Array.from(terms);
 }
 
-/** Render text with highlight marks for matching terms */
-function HighlightedText({
-  text,
-  terms,
-}: {
-  text: string;
-  terms: string[];
-}) {
-  if (!terms.length || !text) return <>{text}</>;
-
-  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const regex = new RegExp(`(${escaped.join("|")})`, "gi");
-  const parts = text.split(regex);
-
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <mark
-            key={i}
-            className="bg-amber-200 text-amber-900 rounded-sm px-0.5 font-medium not-italic"
-          >
-            {part}
-          </mark>
-        ) : (
-          <React.Fragment key={i}>{part}</React.Fragment>
-        )
-      )}
-    </>
-  );
-}
 
 /** Skeleton loader for sections still streaming in */
 function SectionSkeleton({ rows = 3 }: { rows?: number }) {
@@ -529,8 +506,10 @@ export default function Home() {
                       setAppState("results");
                       searchLiterature(q.protocolTitle || "Probe-Seq");
                       searchCommunity(q.protocolTitle || "Probe-Seq");
-                      fetchPotentialIssues(q, PROBE_SEQ_V4_TEXT);
-                      fetchChaseEmails(q, PROBE_SEQ_V4_TEXT);
+                      setPotentialIssuesData(PROBE_SEQ_V4_POTENTIAL_ISSUES);
+                      setPotentialIssuesLoading(false);
+                      setChaseEmails(PROBE_SEQ_V4_CHASE_EMAILS);
+                      setChaseLoading(false);
                       if (q.reagentProducts?.length) {
                         lookupProducts(q.reagentProducts);
                       }
@@ -699,9 +678,17 @@ export default function Home() {
                   <Globe className="w-4 h-4 mr-1.5" />
                   Potential Issues
                 </TabsTrigger>
+                <TabsTrigger value="reagents">
+                  <Beaker className="w-4 h-4 mr-1.5" />
+                  Reagents
+                </TabsTrigger>
                 <TabsTrigger value="chase-for-me">
                   <Mail className="w-4 h-4 mr-1.5" />
                   Chase for Me
+                </TabsTrigger>
+                <TabsTrigger value="community">
+                  <MessageSquare className="w-4 h-4 mr-1.5" />
+                  Community
                 </TabsTrigger>
               </TabsList>
 
@@ -873,6 +860,97 @@ export default function Home() {
                 )}
               </TabsContent>
 
+              {/* Community */}
+              <TabsContent value="community">
+                <div className="space-y-6">
+                  {/* Reddit discussions */}
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <svg className="w-5 h-5 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/>
+                      </svg>
+                      <h3 className="text-base font-semibold text-slate-900">Reddit Discussions</h3>
+                      <span className="text-xs text-slate-400">from r/labrats, r/biochemistry &amp; related</span>
+                      {communityLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 ml-1" />}
+                    </div>
+                    {communityLoading ? (
+                      <Card>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Searching Reddit lab communities...</span>
+                        </div>
+                      </Card>
+                    ) : communityThreads.length === 0 ? (
+                      <Card>
+                        <p className="text-sm text-slate-500">No relevant threads found.</p>
+                      </Card>
+                    ) : (
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        {communityThreads.map((thread) => (
+                          <Card key={thread.id} className="p-4">
+                            <a
+                              href={thread.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm font-medium text-slate-800 hover:text-orange-600 inline-flex items-start gap-1 group"
+                            >
+                              {thread.title}
+                              <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </a>
+                            {thread.snippet && (
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-2">{thread.snippet}</p>
+                            )}
+                            <div className="flex items-center gap-3 mt-2">
+                              <span className="text-xs font-medium text-orange-500">r/{thread.subreddit}</span>
+                              <span className="text-xs text-slate-400">{thread.score} upvotes</span>
+                              <span className="text-xs text-slate-400">{thread.numComments} comments</span>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* ResearchGate */}
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Search className="w-5 h-5 text-teal-600" />
+                      <h3 className="text-base font-semibold text-slate-900">ResearchGate</h3>
+                      <span className="text-xs text-slate-400">Q&amp;A and troubleshooting</span>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      {[
+                        { label: "Protocol questions & answers", suffix: "protocol questions" },
+                        { label: "Troubleshooting discussions", suffix: "troubleshooting" },
+                        { label: "Methods & techniques", suffix: "methods" },
+                        { label: "Reagent alternatives", suffix: "reagent alternative substitution" },
+                        { label: "Optimisation tips", suffix: "optimisation tips improve yield" },
+                        { label: "Common mistakes", suffix: "common mistakes errors" },
+                      ].map(({ label, suffix }) => {
+                        const q = encodeURIComponent(
+                          `${protocolMeta?.protocolTitle || "lab protocol"} ${suffix}`
+                        );
+                        return (
+                          <a
+                            key={suffix}
+                            href={`https://www.researchgate.net/search/question?q=${q}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 transition-colors group"
+                          >
+                            <div className="flex items-center gap-2">
+                              <MessageSquare className="w-3.5 h-3.5 text-teal-500 flex-shrink-0" />
+                              <span className="text-sm text-slate-700 group-hover:text-teal-800">{label}</span>
+                            </div>
+                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 flex-shrink-0" />
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </div>
+              </TabsContent>
+
               {/* Literature */}
               <TabsContent value="literature">
                 <div className="space-y-4">
@@ -881,7 +959,7 @@ export default function Home() {
                     <div className="space-y-3">
                       <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">AI-Identified References</h3>
                       {references.map((ref, i) => (
-                        <AiReferenceCard key={i} ref_={ref} />
+                        <AiReferenceCard key={i} ref_={ref} index={i} />
                       ))}
                     </div>
                   )}
@@ -904,221 +982,88 @@ export default function Home() {
                         <p className="text-sm text-slate-500">No articles found.</p>
                       </Card>
                     ) : (
-                      literature.map((article) => {
-                        const hlTerms = analysis ? getHighlightTerms(analysis) : [];
-                        return (
-                          <Card key={article.pmid}>
-                            <div className="space-y-2">
-                              {/* Title — hyperlinked to PubMed */}
-                              <a
-                                href={`https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-sm font-semibold text-blue-700 hover:text-blue-900 hover:underline inline-flex items-start gap-1 group"
-                              >
-                                <span><HighlightedText text={article.title} terms={hlTerms} /></span>
-                                <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                              </a>
-
-                              {/* Authors / journal / date */}
-                              <p className="text-xs text-slate-500">
-                                {article.authors.slice(0, 3).join(", ")}
-                                {article.authors.length > 3 && " et al."}
-                                {" — "}
-                                <span className="italic">{article.journal}</span>
-                                {" "}({article.pubDate})
-                              </p>
-
-                              {/* Abstract with protocol-term highlights */}
-                              {article.abstract && (
-                                <div className="bg-slate-50 border border-slate-200 rounded-md px-3 py-2.5">
-                                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Abstract</p>
-                                  <p className="text-xs text-slate-600 leading-relaxed">
-                                    <HighlightedText text={article.abstract} terms={hlTerms} />
-                                  </p>
-                                </div>
-                              )}
-
-                              {/* Link row */}
-                              <div className="flex items-center gap-3 pt-1 flex-wrap">
-                                <a
-                                  href={`https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
-                                >
-                                  PubMed
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                                {article.doi && (
-                                  <a
-                                    href={`https://doi.org/${article.doi}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
-                                  >
-                                    Full Text (DOI: {article.doi})
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </Card>
-                        );
-                      })
+                      literature.map((article) => (
+                        <PubMedCard
+                          key={article.pmid}
+                          article={article}
+                          hlTerms={analysis ? getHighlightTerms(analysis) : []}
+                        />
+                      ))
                     )}
                   </div>
 
-                  {/* Reagents & Products */}
-                  {reagentProducts !== null && reagentProducts.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                        <Beaker className="w-4 h-4" />
-                        Reagents &amp; Products
-                      </h3>
-                      {productsLoading && (
-                        <Card>
-                          <div className="flex items-center gap-2 text-slate-500">
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span className="text-sm">Looking up product information...</span>
-                          </div>
-                        </Card>
-                      )}
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {reagentProducts.map((product, i) => {
-                          const info = productInfo[product.catalogNumber];
-                          return (
-                            <Card key={i} className="p-4">
-                              <div className="flex gap-3">
-                                {info?.imageUrl && (
-                                  <div className="w-16 h-16 flex-shrink-0 rounded border border-slate-200 overflow-hidden bg-white">
-                                    <img
-                                      src={info.imageUrl}
-                                      alt={product.name}
-                                      className="w-full h-full object-contain"
-                                    />
-                                  </div>
-                                )}
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium text-slate-800 truncate">{product.name}</p>
-                                  <p className="text-xs text-slate-500">
-                                    {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
-                                  </p>
-                                  <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
-                                </div>
-                              </div>
+                </div>
+              </TabsContent>
 
-                              {info?.description && (
-                                <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
-                              )}
-
-                              <div className="flex flex-wrap items-center gap-2 mt-2">
-                                {product.storageConditions && (
-                                  <Badge variant="info">{product.storageConditions}</Badge>
-                                )}
-                                {product.hazards && (
-                                  <Badge variant="warning">{product.hazards}</Badge>
-                                )}
-                              </div>
-
-                              {info?.productUrl && (
+              {/* Reagents & Products */}
+              <TabsContent value="reagents">
+                {reagentProducts === null ? (
+                  <SectionSkeleton rows={3} />
+                ) : reagentProducts.length === 0 ? (
+                  <Card className="text-center py-10">
+                    <Beaker className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500">No reagents or products identified in this protocol.</p>
+                  </Card>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                        <Beaker className="w-5 h-5 text-teal-600" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-slate-900">Reagents &amp; Products</h3>
+                        <p className="text-sm text-slate-500 mt-0.5">{reagentProducts.length} reagent{reagentProducts.length !== 1 ? 's' : ''} identified in this protocol.</p>
+                      </div>
+                    </div>
+                    {productsLoading && (
+                      <Card>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Looking up product information...</span>
+                        </div>
+                      </Card>
+                    )}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {reagentProducts.map((product, i) => {
+                        const info = productInfo[product.catalogNumber];
+                        return (
+                          <Card key={i} className="p-4">
+                            <div className="flex-1 min-w-0">
+                              {info?.productUrl ? (
                                 <a
                                   href={info.productUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1 mt-2"
+                                  className="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1 group"
                                 >
-                                  View on {product.supplier}
-                                  <ExternalLink className="w-3 h-3" />
+                                  {product.name}
+                                  <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
                                 </a>
+                              ) : (
+                                <p className="text-sm font-medium text-slate-800">{product.name}</p>
                               )}
-                            </Card>
-                          );
-                        })}
-                      </div>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
+                              </p>
+                              <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
+                            </div>
+                            {info?.description && (
+                              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2 mt-2">
+                              {product.storageConditions && (
+                                <Badge variant="info">{product.storageConditions}</Badge>
+                              )}
+                              {product.hazards && (
+                                <Badge variant="warning">{product.hazards}</Badge>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      })}
                     </div>
-                  )}
-
-                  {/* ResearchGate */}
-                  <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                      <Search className="w-4 h-4 text-teal-600" />
-                      ResearchGate
-                    </h3>
-                    <Card>
-                      <p className="text-sm text-slate-600 mb-3">
-                        Search ResearchGate for community Q&amp;A and troubleshooting threads related to this protocol.
-                      </p>
-                      <div className="space-y-2">
-                        {[
-                          { label: "Protocol questions & answers", suffix: "protocol questions" },
-                          { label: "Troubleshooting discussions", suffix: "troubleshooting" },
-                          { label: "Methods & techniques", suffix: "methods" },
-                        ].map(({ label, suffix }) => {
-                          const q = encodeURIComponent(
-                            `${protocolMeta?.protocolTitle || "lab protocol"} ${suffix}`
-                          );
-                          return (
-                            <a
-                              key={suffix}
-                              href={`https://www.researchgate.net/search/question?q=${q}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 transition-colors group"
-                            >
-                              <span className="text-sm text-slate-700 group-hover:text-teal-800">{label}</span>
-                              <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 flex-shrink-0" />
-                            </a>
-                          );
-                        })}
-                      </div>
-                    </Card>
                   </div>
-
-                  {/* Reddit threads */}
-                  <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                      <svg className="w-4 h-4 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z"/>
-                      </svg>
-                      Reddit Discussions
-                    </h3>
-                    {communityLoading ? (
-                      <Card>
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Searching r/labrats, r/biochemistry and related subreddits...</span>
-                        </div>
-                      </Card>
-                    ) : communityThreads.length === 0 ? (
-                      <Card>
-                        <p className="text-sm text-slate-500">No relevant threads found.</p>
-                      </Card>
-                    ) : (
-                      communityThreads.map((thread) => (
-                        <Card key={thread.id}>
-                          <a
-                            href={thread.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm font-medium text-slate-800 hover:text-orange-600 inline-flex items-start gap-1 group"
-                          >
-                            {thread.title}
-                            <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </a>
-                          {thread.snippet && (
-                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">{thread.snippet}</p>
-                          )}
-                          <div className="flex items-center gap-3 mt-2">
-                            <span className="text-xs font-medium text-orange-500">r/{thread.subreddit}</span>
-                            <span className="text-xs text-slate-400">{thread.score} upvotes</span>
-                            <span className="text-xs text-slate-400">{thread.numComments} comments</span>
-                          </div>
-                        </Card>
-                      ))
-                    )}
-                  </div>
-                </div>
+                )}
               </TabsContent>
 
               {/* Potential Issues */}

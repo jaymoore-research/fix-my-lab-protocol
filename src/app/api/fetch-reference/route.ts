@@ -40,22 +40,28 @@ function parseAbstractFromXml(xml: string, pmid: string): string {
   return "";
 }
 
-async function searchPubMed(query: string): Promise<string[]> {
-  const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=3&term=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) return [];
+async function searchPubMed(query: string, ncbiKey?: string): Promise<string[]> {
+  const key = ncbiKey ? `&api_key=${ncbiKey}` : "";
+  const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=3&term=${encodeURIComponent(query)}${key}`;
+  let res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) {
+    await new Promise((r) => setTimeout(r, 1000));
+    res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+  }
   const data = await res.json();
   return data.esearchresult?.idlist ?? [];
 }
 
-async function fetchPubMedDetails(pmids: string[]): Promise<{
+async function fetchPubMedDetails(pmids: string[], ncbiKey?: string): Promise<{
   summaries: Record<string, { title: string; authors: { name: string }[]; fulljournalname: string; pubdate: string; elocationid?: string; articleids?: { idtype: string; value: string }[] }>;
   abstracts: Record<string, string>;
 }> {
+  const key = ncbiKey ? `&api_key=${ncbiKey}` : "";
   const idList = pmids.join(",");
   const [summaryRes, abstractRes] = await Promise.all([
-    fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${idList}`, { signal: AbortSignal.timeout(8000) }),
-    fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${idList}`, { signal: AbortSignal.timeout(8000) }),
+    fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${idList}${key}`, { signal: AbortSignal.timeout(8000) }),
+    fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${idList}${key}`, { signal: AbortSignal.timeout(8000) }),
   ]);
 
   const summaryData = summaryRes.ok ? await summaryRes.json() : { result: {} };
@@ -120,10 +126,12 @@ export async function POST(request: NextRequest) {
   const { title, searchQuery, relevance } = body;
   if (!title) return NextResponse.json({ error: "title is required" }, { status: 400 });
 
+  const ncbiKey = process.env.NCBI_API_KEY || undefined;
+
   try {
     // Search PubMed — prefer the searchQuery, fall back to the title
     const query = searchQuery || title;
-    const pmids = await searchPubMed(query);
+    const pmids = await searchPubMed(query, ncbiKey);
 
     if (pmids.length === 0) {
       return NextResponse.json({ error: "No PubMed results found" }, { status: 404 });
@@ -131,7 +139,7 @@ export async function POST(request: NextRequest) {
 
     // Take top result
     const pmid = pmids[0];
-    const { summaries, abstracts } = await fetchPubMedDetails([pmid]);
+    const { summaries, abstracts } = await fetchPubMedDetails([pmid], ncbiKey);
     const summary = summaries[pmid];
     if (!summary) return NextResponse.json({ error: "Could not fetch article details" }, { status: 502 });
 

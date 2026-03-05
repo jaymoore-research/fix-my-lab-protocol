@@ -119,7 +119,7 @@ Generate potential issues that are commonly encountered with this type of protoc
   try {
     const message = await client.messages.create({
       model: "claude-sonnet-4-6",
-      max_tokens: 3000,
+      max_tokens: 6000,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
     });
@@ -134,10 +134,12 @@ Generate potential issues that are commonly encountered with this type of protoc
       jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
     }
 
+    console.log("[potential-issues] Raw text (first 500):", jsonText.slice(0, 500));
     const parsed: PotentialIssuesResult = JSON.parse(jsonText);
     return NextResponse.json({ success: true, ...parsed });
   } catch (err) {
     if (err instanceof SyntaxError) {
+      console.error("[potential-issues] JSON parse error:", (err as Error).message);
       return NextResponse.json({ error: "Failed to parse AI response" }, { status: 502 });
     }
     const msg = err instanceof Error ? err.message : "Unknown error";

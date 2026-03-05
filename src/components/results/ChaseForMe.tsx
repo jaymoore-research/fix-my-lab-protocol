@@ -165,10 +165,10 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
   if (options.length === 0) {
     return (
       <Card className="text-center py-10">
-        <CheckCircle className="w-10 h-10 text-green-400 mx-auto mb-3" />
-        <p className="font-medium text-slate-800">No supplier emails needed</p>
-        <p className="text-sm text-slate-500 mt-1">
-          No reagent-specific issues could be matched to identifiable manufacturers.
+        <Mail className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+        <p className="font-medium text-slate-800">No emails generated</p>
+        <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+          The AI could not identify enough context to draft supplier emails. Try re-running the analysis with a more detailed protocol.
         </p>
       </Card>
     );
