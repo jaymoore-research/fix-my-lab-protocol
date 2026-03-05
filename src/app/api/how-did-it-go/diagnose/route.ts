@@ -64,9 +64,7 @@ export async function POST(request: NextRequest) {
   if (!protocolText?.trim()) {
     return NextResponse.json({ error: "Protocol text is required" }, { status: 400 });
   }
-  if (!experimentSummary?.trim()) {
-    return NextResponse.json({ error: "Experiment summary is required" }, { status: 400 });
-  }
+  // experimentSummary is optional — user might just drop data and protocol
 
   // Build message content with text and images
   const contentParts: Anthropic.ContentBlockParam[] = [];
@@ -74,7 +72,7 @@ export async function POST(request: NextRequest) {
   // Protocol and summary as text
   contentParts.push({
     type: "text",
-    text: `## Protocol Used\n${protocolText}\n\n## Experiment Summary\n${experimentSummary}`,
+    text: `## Protocol Used\n${protocolText}\n\n## Experiment Summary\n${experimentSummary || "No summary provided — please analyze the protocol and any attached data."}`,
   });
 
   // Add data files

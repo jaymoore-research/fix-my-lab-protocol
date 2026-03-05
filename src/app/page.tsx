@@ -21,7 +21,6 @@ import {
   X,
   Send,
   FlaskConical,
-  Share2,
   LogOut,
   Stethoscope,
 } from "lucide-react";
@@ -364,12 +363,16 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: `${query} protocol`, maxResults: 6 }),
       });
+      if (!res.ok) {
+        console.warn("[community] search failed:", res.status);
+        return;
+      }
       const data = await res.json();
       if (data.success) {
         setCommunityThreads(data.threads);
       }
-    } catch {
-      // Community search is non-critical
+    } catch (err) {
+      console.warn("[community] search error:", err);
     } finally {
       setCommunityLoading(false);
     }
@@ -869,17 +872,11 @@ export default function Home() {
                 {analysis === null || improvedProtocol === null ? (
                   <SectionSkeleton rows={6} />
                 ) : (
-                  <>
-                    <ImprovedProtocol analysis={analysis} originalText={protocolText} />
-                    {typeof navigator !== "undefined" && !!navigator.share && (
-                      <div className="flex justify-end mt-4">
-                        <Button variant="secondary" size="sm" onClick={handleShare}>
-                          <Share2 className="w-3.5 h-3.5" />
-                          Share
-                        </Button>
-                      </div>
-                    )}
-                  </>
+                  <ImprovedProtocol
+                    analysis={analysis}
+                    originalText={protocolText}
+                    onShare={typeof navigator !== "undefined" && !!navigator.share ? handleShare : undefined}
+                  />
                 )}
               </TabsContent>
 

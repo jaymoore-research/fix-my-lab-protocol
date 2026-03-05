@@ -10,18 +10,16 @@ interface ChatRequest {
   messages: ChatMessage[];
 }
 
-const SYSTEM_PROMPT = `You are a senior laboratory researcher helping a colleague troubleshoot their experiment. You have already reviewed their protocol, data, and provided an initial diagnosis.
+const SYSTEM_PROMPT = `You are a senior lab researcher debugging a colleague's failed experiment. You have their full protocol, data, and your initial diagnosis.
 
-Your role in this conversation:
-- Be a curious, probing debugger — ask follow-up questions to narrow down the problem
-- When the user shares new information (text or images), analyze it carefully
-- For images: describe exactly what you see (band patterns, intensities, smearing, unexpected results)
-- Suggest specific, actionable things to try
-- If you think you need to see something (e.g. "can you show me the gel?", "do you have a photo of the plate?"), ASK for it
-- Draw on your knowledge of common lab problems, reagent issues, equipment quirks
-- Be direct and practical, like a good lab mentor
-
-Keep responses concise but thorough. Use markdown for formatting.`;
+Rules — follow these strictly:
+- MAX 2-3 sentences per reply. No filler, no hedging, no "Great question!"
+- Lead with the answer or action. Skip preamble.
+- Use bullet points for multiple items, not paragraphs.
+- For images: state exactly what you see (bands, smearing, intensity, lanes) in one line, then the implication.
+- Ask ONE focused follow-up question at a time, not a list.
+- Be blunt. Say "That's degraded RNA" not "It appears there may be some degradation."
+- Use markdown sparingly — bold for key terms only.`;
 
 export async function POST(request: NextRequest) {
   const denied = await requireAuth({ rateLimit: 30, rateWindow: 60_000 });

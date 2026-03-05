@@ -58,8 +58,6 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
     prefetchedEmails && prefetchedEmails.length > 0 ? prefetchedEmails[0].id : null
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [senderName, setSenderName] = useState("");
-  const [senderEmail, setSenderEmail] = useState("");
 
   // Sync prefetched data when it arrives
   useEffect(() => {
@@ -118,9 +116,8 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
   }, []);
 
   const copyDraft = async (emailItem: ChaseEmail) => {
-    const ccLine = senderEmail ? `CC: ${senderEmail}\n` : "";
     await navigator.clipboard.writeText(
-      `To: ${emailItem.contactEmail}\n${ccLine}Subject: ${emailItem.subject}\n\n${emailItem.body}`
+      `To: ${emailItem.contactEmail}\nSubject: ${emailItem.subject}\n\n${emailItem.body}`
     );
     setCopiedId(emailItem.id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -182,27 +179,6 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
           <span className="font-semibold text-slate-900">{options.length}</span> email options generated. Click any to preview the draft, then open in your email client to send.
         </p>
       </div>
-
-      {/* Sender details (shared across all) */}
-      <Card>
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Your details (optional — for sign-off and CC)</p>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
-            value={senderName}
-            onChange={(e) => setSenderName(e.target.value)}
-            placeholder="Your name (e.g. Dr Jane Smith)"
-            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-          />
-          <input
-            type="email"
-            value={senderEmail}
-            onChange={(e) => setSenderEmail(e.target.value)}
-            placeholder="Your email (to be CC'd)"
-            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
-          />
-        </div>
-      </Card>
 
       {/* Option cards */}
       <div className="space-y-2">
@@ -276,7 +252,7 @@ export function ChaseForMe({ analysis, protocolText, prefetchedEmails, prefetche
                       {copiedId === emailItem.id ? "Copied!" : "Copy"}
                     </Button>
                     <a
-                      href={buildMailtoLink(emailItem, senderEmail)}
+                      href={buildMailtoLink(emailItem, "")}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

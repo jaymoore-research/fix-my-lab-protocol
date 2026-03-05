@@ -70,16 +70,26 @@ export async function POST(request: NextRequest) {
 
     const searchUrl = `https://www.reddit.com/search.json?q=${encodedQuery}&sort=relevance&limit=${maxResults}&type=link`;
 
-    const res = await fetch(searchUrl, {
-      headers: {
-        "User-Agent": "fix-my-lab-protocol/1.0 (protocol analysis tool)",
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
+    // Reddit occasionally rate-limits (429) — retry once after a short delay
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      res = await fetch(searchUrl, {
+        headers: {
+          "User-Agent": "fix-my-lab-protocol/1.0 (protocol analysis tool)",
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) break;
+      if (res.status === 429 && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      break;
+    }
 
-    if (!res.ok) {
+    if (!res || !res.ok) {
       return NextResponse.json(
-        { success: false, error: "Failed to reach Reddit search." },
+        { success: false, error: `Reddit search returned ${res?.status ?? "no response"}.` },
         { status: 502 }
       );
     }

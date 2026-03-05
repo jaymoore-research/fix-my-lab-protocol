@@ -18,6 +18,7 @@ import {
   LogOut,
   ClipboardPaste,
   Camera,
+  Microscope,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -558,7 +559,7 @@ export default function HowDidItGo() {
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">3</div>
-                <h3 className="text-sm font-semibold text-slate-700">What happened?</h3>
+                <h3 className="text-sm font-semibold text-slate-700">What happened? <span className="font-normal text-slate-400">(optional but helpful)</span></h3>
               </div>
 
               <Card>
@@ -626,9 +627,7 @@ export default function HowDidItGo() {
 
         {/* ── RESULTS STATE ──────────────────────────────────── */}
         {pageState === "results" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left: Diagnosis results */}
-            <div className="lg:col-span-2 space-y-6">
+          <div className="max-w-3xl mx-auto space-y-6">
               <Tabs defaultValue="problems">
                 <TabsList>
                   <TabsTrigger value="data">
@@ -649,6 +648,10 @@ export default function HowDidItGo() {
                   </TabsTrigger>
                   <TabsTrigger value="solutions">Solutions</TabsTrigger>
                   <TabsTrigger value="protocol">Updated Protocol</TabsTrigger>
+                  <TabsTrigger value="chat">
+                    <Microscope className="w-3.5 h-3.5" />
+                    Chat
+                  </TabsTrigger>
                 </TabsList>
 
                 {/* Data Review */}
@@ -769,20 +772,19 @@ export default function HowDidItGo() {
                     </Card>
                   )}
                 </TabsContent>
-              </Tabs>
-            </div>
 
-            {/* Right: Chat panel */}
-            <div className="lg:col-span-1">
-              <div className="sticky top-20 h-[calc(100vh-6rem)] rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
-                <ChatPanel
-                  protocolText={protocolText}
-                  experimentSummary={experimentSummary}
-                  diagnosisSummary={diagnosisSummary}
-                  initialQuestions={followUpQuestions}
-                />
-              </div>
-            </div>
+                {/* Chat */}
+                <TabsContent value="chat">
+                  <div className="h-[calc(100vh-14rem)] rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+                    <ChatPanel
+                      protocolText={protocolText}
+                      experimentSummary={experimentSummary}
+                      diagnosisSummary={diagnosisSummary}
+                      initialQuestions={followUpQuestions}
+                    />
+                  </div>
+                </TabsContent>
+              </Tabs>
           </div>
         )}
       </main>

@@ -11,6 +11,7 @@ import {
   Check,
   Eye,
   GitCompareArrows,
+  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import type { AnalysisResult } from "@/types/analysis";
 interface Props {
   analysis: AnalysisResult;
   originalText: string;
+  onShare?: () => void;
 }
 
 type ViewMode = "rich" | "changes";
@@ -258,7 +260,7 @@ function changesMarkdownComponents(replacements: string[]) {
   };
 }
 
-export default function ImprovedProtocol({ analysis, originalText }: Props) {
+export default function ImprovedProtocol({ analysis, originalText, onShare }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>("rich");
   const [copied, setCopied] = useState(false);
 
@@ -351,6 +353,12 @@ export default function ImprovedProtocol({ analysis, originalText }: Props) {
               <FileDown className="w-3.5 h-3.5" />
               PDF
             </Button>
+            {onShare && (
+              <Button variant="secondary" size="sm" onClick={onShare}>
+                <Share2 className="w-3.5 h-3.5" />
+                Share
+              </Button>
+            )}
           </div>
         </div>
       </Card>
