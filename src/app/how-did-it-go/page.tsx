@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useDropzone } from "react-dropzone";
@@ -9,6 +9,7 @@ import {
   Loader2,
   Beaker,
   FileText,
+  FileSearch,
   ImagePlus,
   AlertTriangle,
   CheckCircle,
@@ -17,9 +18,7 @@ import {
   ArrowRight,
   X,
   LogOut,
-  ClipboardPaste,
   Camera,
-  Microscope,
   Download,
   ChevronDown,
   ChevronRight,
@@ -28,7 +27,6 @@ import {
   Copy,
   Check,
   ScrollText,
-  BarChart3,
 } from "lucide-react";
 import Link from "next/link";
 import { exportDiagnosisReport } from "@/lib/export";
@@ -37,20 +35,17 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
 import { ChatPanel } from "@/components/diagnosis/ChatPanel";
 import { DataPlots } from "@/components/diagnosis/DataPlots";
-import { DiagnosisReport } from "@/components/diagnosis/DiagnosisReport";
-import ImprovedProtocol from "@/components/ImprovedProtocol";
-import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
 import { HeroCanvas } from "@/components/HeroCanvas";
+import type { ProtocolIssue } from "@/types/analysis";
 import type {
   DataFile,
   DataInterpretation,
   DiagnosedProblem,
   PossibleSolution,
-  DiagnosisResult,
 } from "@/types/diagnosis";
-import type { ProtocolIssue, ProtocolOptimization } from "@/types/analysis";
 import {
   TEST_DIAGNOSIS_PROTOCOL_TEXT,
   TEST_DIAGNOSIS_EXPERIMENT_SUMMARY,
@@ -63,6 +58,37 @@ import {
 } from "@/lib/test-diagnosis";
 
 type PageState = "input" | "uploading" | "diagnosing" | "results" | "error";
+
+/* ── Problem-to-solution matching ─────────────────────────── */
+
+function matchSolutions(
+  problems: DiagnosedProblem[],
+  solutions: PossibleSolution[]
+): { matched: Map<number, PossibleSolution>; unmatched: PossibleSolution[] } {
+  const remaining = [...solutions];
+  const matched = new Map<number, PossibleSolution>();
+
+  for (let i = 0; i < problems.length; i++) {
+    const title = problems[i].title.toLowerCase();
+    const idx = remaining.findIndex((s) => {
+      const sp = s.problem.toLowerCase();
+      // Direct contains-check
+      if (sp === title || sp.includes(title) || title.includes(sp)) return true;
+      // Word-overlap fallback
+      const titleWords = new Set(title.split(/\s+/).filter((w) => w.length > 3));
+      const solWords = new Set(sp.split(/\s+/).filter((w) => w.length > 3));
+      const overlap = [...titleWords].filter((w) => solWords.has(w)).length;
+      return overlap >= Math.min(titleWords.size, solWords.size) * 0.5;
+    });
+    if (idx !== -1) {
+      matched.set(i, remaining.splice(idx, 1)[0]);
+    }
+  }
+
+  return { matched, unmatched: remaining };
+}
+
+/* ── Sign-in gate ─────────────────────────────────────────── */
 
 function SignInGate() {
   return (
@@ -82,6 +108,8 @@ function SignInGate() {
     </div>
   );
 }
+
+/* ── Main page ────────────────────────────────────────────── */
 
 export default function HowDidItGo() {
   const router = useRouter();
@@ -105,6 +133,7 @@ export default function HowDidItGo() {
   const [possibleSolutions, setPossibleSolutions] = useState<PossibleSolution[] | null>(null);
   const [updatedProtocol, setUpdatedProtocol] = useState<string | null>(null);
   const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([]);
+  const [reviewedProtocolText, setReviewedProtocolText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Load protocol from main page if available
@@ -132,25 +161,6 @@ export default function HowDidItGo() {
     ),
   ].join("\n");
 
-  // Map diagnosis results to AnnotatedProtocol-compatible types
-  const mappedIssues: ProtocolIssue[] = useMemo(() =>
-    (diagnosedProblems || []).map((p) => ({
-      severity: p.severity === "high" ? "critical" as const : p.severity === "medium" ? "warning" as const : "info" as const,
-      step: p.relatedProtocolStep ?? undefined,
-      description: `${p.title}: ${p.evidence}`,
-      suggestion: p.likelyCause,
-    })),
-    [diagnosedProblems]
-  );
-
-  const mappedOptimizations: ProtocolOptimization[] = useMemo(() =>
-    (possibleSolutions || []).map((s) => ({
-      description: `${s.problem}: ${s.solutions[0] || ""}`,
-      impact: s.protocolChanges || s.solutions.slice(1).join("; ") || "See solutions tab for details",
-    })),
-    [possibleSolutions]
-  );
-
   // Protocol upload (reuses /api/upload)
   const onProtocolDrop = useCallback(async (acceptedFiles: File[]) => {
     const file = acceptedFiles[0];
@@ -161,7 +171,6 @@ export default function HowDidItGo() {
     setError(null);
 
     try {
-      // Normalize images to JPEG
       let processedFile = file;
       if (file.type.startsWith("image/")) {
         processedFile = await normalizeImage(file);
@@ -368,6 +377,7 @@ export default function HowDidItGo() {
     setPossibleSolutions(null);
     setUpdatedProtocol(null);
     setFollowUpQuestions([]);
+    setReviewedProtocolText(null);
     setError(null);
   };
 
@@ -410,9 +420,10 @@ export default function HowDidItGo() {
         sections.push("");
       }
     }
-    if (updatedProtocol) {
+    const finalProtocol = reviewedProtocolText ?? updatedProtocol;
+    if (finalProtocol) {
       sections.push("## Updated Protocol");
-      sections.push(updatedProtocol);
+      sections.push(finalProtocol);
     }
     return sections.join("\n");
   };
@@ -436,7 +447,7 @@ export default function HowDidItGo() {
       dataInterpretations: dataInterpretations ?? undefined,
       diagnosedProblems: diagnosedProblems ?? undefined,
       possibleSolutions: possibleSolutions ?? undefined,
-      updatedProtocol: updatedProtocol ?? undefined,
+      updatedProtocol: reviewedProtocolText ?? updatedProtocol ?? undefined,
     });
   };
 
@@ -475,6 +486,18 @@ export default function HowDidItGo() {
     }
   };
 
+  // Sort problems by severity for display
+  const severityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
+  const sortedProblems = diagnosedProblems
+    ? [...diagnosedProblems].sort((a, b) => (severityOrder[a.severity] ?? 3) - (severityOrder[b.severity] ?? 3))
+    : null;
+
+  // Match solutions to problems
+  const { matched: solutionMap, unmatched: unmatchedSolutions } =
+    sortedProblems && possibleSolutions
+      ? matchSolutions(sortedProblems, possibleSolutions)
+      : { matched: new Map<number, PossibleSolution>(), unmatched: possibleSolutions ?? [] };
+
   return (
     <div className="min-h-screen">
       <HeroCanvas />
@@ -482,7 +505,7 @@ export default function HowDidItGo() {
 
       {/* Header */}
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-amber-600 flex items-center justify-center">
               <Stethoscope className="w-5 h-5 text-white" />
@@ -500,40 +523,9 @@ export default function HowDidItGo() {
               </Button>
             </Link>
             {pageState === "results" && (
-              <>
-                <Button variant="secondary" size="sm" onClick={handleDownloadReport}>
-                  <Download className="w-3.5 h-3.5" />
-                  Export
-                </Button>
-                <Button variant="secondary" size="sm" onClick={handleEmailReport}>
-                  <Mail className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Email</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const reportData: DiagnosisReportData = {
-                      source: "diagnosis",
-                      protocolTitle: protocolFileName?.replace(/\.[^.]+$/, "") || "Experiment",
-                      experimentSummary,
-                      dataInterpretations: dataInterpretations ?? [],
-                      diagnosedProblems: diagnosedProblems ?? [],
-                      possibleSolutions: possibleSolutions ?? [],
-                      updatedProtocol: updatedProtocol ?? "",
-                    };
-                    sessionStorage.removeItem("fmp:reportMarkdown");
-                    sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
-                    router.push("/report");
-                  }}
-                >
-                  <ScrollText className="w-3.5 h-3.5" />
-                  Full Report
-                </Button>
-                <Button variant="secondary" size="sm" onClick={reset}>
-                  New Diagnosis
-                </Button>
-              </>
+              <Button variant="secondary" size="sm" onClick={reset}>
+                New Diagnosis
+              </Button>
             )}
             <span className="text-xs text-slate-500 hidden sm:inline">{session.user?.email}</span>
             <Button variant="ghost" size="sm" onClick={() => signOut()}>
@@ -545,7 +537,7 @@ export default function HowDidItGo() {
       </header>
 
       {/* Main content */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* ── INPUT STATE ────────────────────────────────────── */}
         {(pageState === "input" || pageState === "uploading") && (
           <div className="max-w-3xl mx-auto space-y-8">
@@ -585,172 +577,160 @@ export default function HowDidItGo() {
               </div>
             </div>
 
-            {/* Step 1: Protocol */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">1</div>
-                <h3 className="text-sm font-semibold text-slate-700">Protocol you followed</h3>
-              </div>
+            {/* Single input card with divide-y */}
+            <Card>
+              <div className="divide-y divide-slate-200">
+                {/* Protocol */}
+                <div className="p-5 space-y-3">
+                  <label className="text-sm font-medium text-slate-700">Protocol you followed</label>
 
-              {protocolText ? (
-                <Card>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-green-600" />
-                      <span className="text-sm text-slate-700">
-                        {protocolFileName || "Protocol loaded"} ({protocolText.length.toLocaleString()} chars)
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => { setProtocolText(""); setProtocolFileName(null); }}
-                      className="text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </Card>
-              ) : (
-                <>
-                  <Card>
-                    <div
-                      {...protocolDropzone.getRootProps()}
-                      className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                        protocolDropzone.isDragActive
-                          ? "border-amber-500 bg-amber-50"
-                          : "border-slate-300 hover:border-amber-400 hover:bg-slate-50"
-                      }`}
-                    >
-                      <input {...protocolDropzone.getInputProps()} />
-                      {uploadingProtocol ? (
-                        <div className="flex flex-col items-center gap-2">
-                          <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
-                          <p className="text-sm text-slate-600">Extracting protocol...</p>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="flex items-center gap-2">
-                            <Upload className="w-8 h-8 text-slate-400" />
-                            <Camera className="w-6 h-6 text-slate-300" />
-                          </div>
-                          <p className="text-sm font-medium text-slate-700">
-                            Drop protocol file or photo
-                          </p>
-                          <p className="text-xs text-slate-500">PDF, Word, Text, or photo</p>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                  <div className="flex items-center gap-4">
-                    <div className="flex-1 h-px bg-slate-200" />
-                    <span className="text-xs text-slate-400">or paste</span>
-                    <div className="flex-1 h-px bg-slate-200" />
-                  </div>
-                  <Card>
-                    <textarea
-                      value={protocolText}
-                      onChange={(e) => setProtocolText(e.target.value)}
-                      placeholder="Paste your protocol here..."
-                      className="w-full h-32 p-3 rounded-lg border border-slate-200 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
-                    />
-                  </Card>
-                </>
-              )}
-            </div>
-
-            {/* Step 2: Data files */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">2</div>
-                <h3 className="text-sm font-semibold text-slate-700">Raw data (optional but helpful)</h3>
-              </div>
-
-              <Card>
-                <div
-                  {...dataDropzone.getRootProps()}
-                  className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                    dataDropzone.isDragActive
-                      ? "border-amber-500 bg-amber-50"
-                      : "border-slate-300 hover:border-amber-400 hover:bg-slate-50"
-                  }`}
-                >
-                  <input {...dataDropzone.getInputProps()} />
-                  {uploadingData ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
-                      <p className="text-sm text-slate-600">Processing data files...</p>
+                  {protocolText ? (
+                    <div className="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-green-600" />
+                        <span className="text-sm text-slate-700">
+                          {protocolFileName || "Protocol loaded"} ({protocolText.length.toLocaleString()} chars)
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => { setProtocolText(""); setProtocolFileName(null); }}
+                        className="text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center gap-2">
-                      <ImagePlus className="w-8 h-8 text-slate-400" />
-                      <p className="text-sm font-medium text-slate-700">
-                        Drop data files — gel photos, qPCR exports, plate reader output, spectra, sequencing traces
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        CSV, Excel, PDF, images, JCAMP-DX, FASTA/FASTQ, AB1 — multiple files OK
-                      </p>
+                    <>
+                      <div
+                        {...protocolDropzone.getRootProps()}
+                        className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+                          protocolDropzone.isDragActive
+                            ? "border-amber-500 bg-amber-50"
+                            : "border-slate-300 hover:border-amber-400 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input {...protocolDropzone.getInputProps()} />
+                        {uploadingProtocol ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+                            <p className="text-sm text-slate-600">Extracting protocol...</p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-2">
+                            <div className="flex items-center gap-2">
+                              <Upload className="w-8 h-8 text-slate-400" />
+                              <Camera className="w-6 h-6 text-slate-300" />
+                            </div>
+                            <p className="text-sm font-medium text-slate-700">
+                              Drop protocol file or photo
+                            </p>
+                            <p className="text-xs text-slate-500">PDF, Word, Text, or photo</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="flex-1 h-px bg-slate-200" />
+                        <span className="text-xs text-slate-400">or paste</span>
+                        <div className="flex-1 h-px bg-slate-200" />
+                      </div>
+                      <textarea
+                        value={protocolText}
+                        onChange={(e) => setProtocolText(e.target.value)}
+                        placeholder="Paste your protocol here..."
+                        className="w-full h-32 p-3 rounded-lg border border-slate-200 text-sm font-mono text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
+                      />
+                    </>
+                  )}
+                </div>
+
+                {/* Raw data */}
+                <div className="p-5 space-y-3">
+                  <label className="text-sm font-medium text-slate-700">
+                    Raw data <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+
+                  <div
+                    {...dataDropzone.getRootProps()}
+                    className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+                      dataDropzone.isDragActive
+                        ? "border-amber-500 bg-amber-50"
+                        : "border-slate-300 hover:border-amber-400 hover:bg-slate-50"
+                    }`}
+                  >
+                    <input {...dataDropzone.getInputProps()} />
+                    {uploadingData ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+                        <p className="text-sm text-slate-600">Processing data files...</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-2">
+                        <ImagePlus className="w-8 h-8 text-slate-400" />
+                        <p className="text-sm font-medium text-slate-700">
+                          Drop data files — gel photos, qPCR exports, plate reader output, spectra, sequencing traces
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          CSV, Excel, PDF, images, JCAMP-DX, FASTA/FASTQ, AB1 — multiple files OK
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {dataFileNames.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {dataFileNames.map((name, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full"
+                        >
+                          {dataFiles[i]?.type === "image" ? (
+                            <Camera className="w-3 h-3" />
+                          ) : (
+                            <FileText className="w-3 h-3" />
+                          )}
+                          {name}
+                          <button
+                            onClick={() => removeDataFile(i)}
+                            className="ml-1 text-slate-400 hover:text-red-500"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {dataFiles.filter((f) => f.type === "image").length > 0 && (
+                    <div className="flex gap-3 overflow-x-auto py-2">
+                      {dataFiles
+                        .filter((f) => f.type === "image")
+                        .map((f, i) => (
+                          <img
+                            key={i}
+                            src={f.content}
+                            alt={f.name}
+                            className="h-24 rounded-lg border border-slate-200"
+                          />
+                        ))}
                     </div>
                   )}
                 </div>
-              </Card>
 
-              {/* Show uploaded data files */}
-              {dataFileNames.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {dataFileNames.map((name, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center gap-1.5 bg-slate-100 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-full"
-                    >
-                      {dataFiles[i]?.type === "image" ? (
-                        <Camera className="w-3 h-3" />
-                      ) : (
-                        <FileText className="w-3 h-3" />
-                      )}
-                      {name}
-                      <button
-                        onClick={() => removeDataFile(i)}
-                        className="ml-1 text-slate-400 hover:text-red-500"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+                {/* What happened */}
+                <div className="p-5 space-y-3">
+                  <label className="text-sm font-medium text-slate-700">
+                    What happened? <span className="font-normal text-slate-400">(optional)</span>
+                  </label>
+
+                  <textarea
+                    value={experimentSummary}
+                    onChange={(e) => setExperimentSummary(e.target.value)}
+                    placeholder={`Tell me about the experiment. For example:\n\n- "I ran the western blot protocol but got no bands at all"\n- "RNA yield was much lower than expected, only 50ng/uL"\n- "PCR worked but I'm getting extra bands around 300bp"\n- "Everything seemed to work but my positive control failed"`}
+                    className="w-full h-40 p-3 rounded-lg border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
+                  />
                 </div>
-              )}
-
-              {/* Show image previews */}
-              {dataFiles.filter((f) => f.type === "image").length > 0 && (
-                <div className="flex gap-3 overflow-x-auto py-2">
-                  {dataFiles
-                    .filter((f) => f.type === "image")
-                    .map((f, i) => (
-                      <img
-                        key={i}
-                        src={f.content}
-                        alt={f.name}
-                        className="h-24 rounded-lg border border-slate-200"
-                      />
-                    ))}
-                </div>
-              )}
-            </div>
-
-            {/* Step 3: What happened */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold">3</div>
-                <h3 className="text-sm font-semibold text-slate-700">What happened? <span className="font-normal text-slate-400">(optional but helpful)</span></h3>
               </div>
-
-              <Card>
-                <textarea
-                  value={experimentSummary}
-                  onChange={(e) => setExperimentSummary(e.target.value)}
-                  placeholder={`Tell me about the experiment. For example:\n\n- "I ran the western blot protocol but got no bands at all"\n- "RNA yield was much lower than expected, only 50ng/uL"\n- "PCR worked but I'm getting extra bands around 300bp"\n- "Everything seemed to work but my positive control failed"`}
-                  className="w-full h-40 p-3 rounded-lg border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
-                />
-              </Card>
-            </div>
+            </Card>
 
             {/* Add Skill (collapsible) */}
             <div className="border border-slate-200 rounded-lg overflow-hidden">
@@ -855,184 +835,258 @@ export default function HowDidItGo() {
           </div>
         )}
 
-        {/* ── RESULTS STATE ──────────────────────────────────── */}
-        {pageState === "results" && (
-          <div className="max-w-4xl mx-auto space-y-6">
+        {/* ── RESULTS STATE — Tabs + Chat two-panel ──── */}
+        {pageState === "results" && (() => {
+          const mappedIssues: ProtocolIssue[] = (diagnosedProblems || []).map((p) => ({
+            severity: p.severity === "high" ? "critical" : p.severity === "medium" ? "warning" : "info",
+            step: p.relatedProtocolStep ?? undefined,
+            description: `${p.title}: ${p.evidence}`,
+            suggestion: p.likelyCause,
+            excerpt: p.excerpt,
+            replacement: p.replacement,
+          }));
+
+          return (
+          <div className="lg:grid lg:grid-cols-[1fr,400px] lg:gap-6">
+            {/* Left: Tabbed content */}
+            <div className="min-w-0">
               <Tabs defaultValue="review">
-                <TabsList>
+                <TabsList className="flex-wrap">
                   <TabsTrigger value="review">
-                    <Stethoscope className="w-3.5 h-3.5 mr-1" />
+                    <FileSearch className="w-4 h-4 mr-1.5" />
                     Review
-                    {diagnosedProblems && (
-                      <span className="ml-1.5 text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full">
-                        {diagnosedProblems.length}
-                      </span>
-                    )}
                   </TabsTrigger>
-                  <TabsTrigger value="data">
-                    <BarChart3 className="w-3.5 h-3.5 mr-1" />
-                    Data
-                    {dataInterpretations && dataInterpretations.length > 0 && (
-                      <span className="ml-1.5 text-xs bg-slate-200 px-1.5 py-0.5 rounded-full">
-                        {dataInterpretations.length}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="report">
-                    <ScrollText className="w-3.5 h-3.5 mr-1" />
-                    Report
-                  </TabsTrigger>
-                  <TabsTrigger value="chat">
-                    <Microscope className="w-3.5 h-3.5" />
-                    Chat
+                  <TabsTrigger value="results">
+                    <Stethoscope className="w-4 h-4 mr-1.5" />
+                    Results
                   </TabsTrigger>
                 </TabsList>
 
-                {/* Review — Problems + Solutions + Annotated + Improved Protocol */}
+                {/* Review — Annotated Protocol + Export */}
                 <TabsContent value="review">
-                  <div className="space-y-6">
-                    {/* Problems summary */}
+                  <div className="space-y-4">
                     {diagnosedProblems === null ? (
                       <SectionSkeleton rows={4} />
-                    ) : diagnosedProblems.length === 0 ? (
-                      <Card>
-                        <div className="flex items-center gap-3 text-green-700">
-                          <CheckCircle className="w-5 h-5" />
-                          <p className="text-sm font-medium">
-                            No major problems detected! Your experiment looks like it went well.
-                          </p>
-                        </div>
-                      </Card>
                     ) : (
-                      <div className="space-y-3">
-                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Evaluation</h3>
-                        {diagnosedProblems.map((prob, i) => (
-                          <Card key={i}>
-                            <div className="space-y-2">
-                              <div className="flex items-center gap-2">
-                                {severityBadge(prob.severity)}
-                                <h4 className="text-sm font-semibold text-slate-800">{prob.title}</h4>
-                                {prob.relatedProtocolStep && (
-                                  <span className="text-xs text-slate-400">Step {prob.relatedProtocolStep}</span>
-                                )}
-                              </div>
-                              <div className="text-sm text-slate-600 space-y-1">
-                                <p><strong>Evidence:</strong> {prob.evidence}</p>
-                                <p><strong>Likely cause:</strong> {prob.likelyCause}</p>
-                              </div>
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
+                      <AnnotatedProtocol
+                        protocolText={protocolText}
+                        improvedText={updatedProtocol || undefined}
+                        issues={mappedIssues}
+                        optimizations={[]}
+                        onWorkingTextChange={setReviewedProtocolText}
+                      />
                     )}
 
-                    {/* Solutions */}
-                    {possibleSolutions === null ? (
-                      <SectionSkeleton rows={3} />
-                    ) : possibleSolutions.length > 0 && (
-                      <div className="space-y-3">
-                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Solutions</h3>
-                        {possibleSolutions.map((sol, i) => (
-                          <Card key={i}>
-                            <div className="space-y-2">
-                              <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                                <Lightbulb className="w-4 h-4 text-amber-500" />
-                                {sol.problem}
-                              </h4>
-                              <ul className="text-sm text-slate-600 space-y-1 ml-6">
-                                {sol.solutions.map((s, j) => (
-                                  <li key={j} className="list-disc">{s}</li>
-                                ))}
-                              </ul>
-                              {sol.protocolChanges && (
-                                <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
-                                  <strong>Protocol change:</strong> {sol.protocolChanges}
-                                </div>
-                              )}
-                            </div>
-                          </Card>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Annotated Protocol — inline review with accept/ignore */}
-                    {updatedProtocol === null ? (
-                      <SectionSkeleton rows={4} />
-                    ) : (
-                      <div className="space-y-3">
-                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Protocol Review</h3>
-                        <AnnotatedProtocol
-                          protocolText={protocolText}
-                          improvedText={updatedProtocol}
-                          issues={mappedIssues}
-                          optimizations={mappedOptimizations}
-                        />
-                      </div>
-                    )}
-
-                    {/* Improved Protocol with changes view */}
-                    {updatedProtocol === null ? (
-                      <SectionSkeleton rows={6} />
-                    ) : (
-                      <div className="space-y-3">
-                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Updated Protocol</h3>
-                        <ImprovedProtocol
-                          analysis={{
-                            protocolTitle: "Updated Protocol",
-                            summary: "",
-                            steps: [],
-                            issues: mappedIssues,
-                            optimizations: mappedOptimizations,
-                            improvedProtocol: updatedProtocol,
-                            references: [],
-                          }}
-                          originalText={protocolText}
-                        />
-                      </div>
-                    )}
+                    {/* Export bar for reviewed protocol */}
+                    <section className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+                      <Button variant="secondary" size="sm" onClick={handleDownloadReport}>
+                        <Download className="w-3.5 h-3.5" />
+                        Export Word
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={handleEmailReport}>
+                        <Mail className="w-3.5 h-3.5" />
+                        Email
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={handleCopyReport}>
+                        {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied ? "Copied" : "Copy"}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const reportData: DiagnosisReportData = {
+                            source: "diagnosis",
+                            protocolTitle: protocolFileName?.replace(/\.[^.]+$/, "") || "Experiment",
+                            experimentSummary,
+                            dataInterpretations: dataInterpretations ?? [],
+                            diagnosedProblems: diagnosedProblems ?? [],
+                            possibleSolutions: possibleSolutions ?? [],
+                            updatedProtocol: reviewedProtocolText ?? updatedProtocol ?? "",
+                          };
+                          sessionStorage.removeItem("fmp:reportMarkdown");
+                          sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
+                          router.push("/report");
+                        }}
+                      >
+                        <ScrollText className="w-3.5 h-3.5" />
+                        Full Report
+                      </Button>
+                    </section>
                   </div>
                 </TabsContent>
 
-                {/* Data — plots and visualisations */}
-                <TabsContent value="data">
-                  {dataInterpretations === null ? (
-                    <SectionSkeleton rows={3} />
-                  ) : (
-                    <DataPlots
-                      dataFiles={dataFiles}
-                      dataInterpretations={dataInterpretations}
-                    />
-                  )}
-                </TabsContent>
+                {/* Results — narrative content */}
+                <TabsContent value="results">
+                  <div className="space-y-8">
+                    {/* § 1. Data Overview — only if data files were provided */}
+                    {dataFiles.length > 0 && (
+                      <section className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Data Overview</h3>
+                        {dataInterpretations === null ? (
+                          <SectionSkeleton rows={3} />
+                        ) : (
+                          <DataPlots
+                            dataFiles={dataFiles}
+                            dataInterpretations={dataInterpretations}
+                          />
+                        )}
+                      </section>
+                    )}
 
-                {/* Report — rich embedded report with sharing */}
-                <TabsContent value="report">
-                  <DiagnosisReport
-                    protocolTitle={reportTitle}
-                    experimentSummary={experimentSummary}
-                    dataFiles={dataFiles}
-                    dataInterpretations={dataInterpretations}
-                    diagnosedProblems={diagnosedProblems}
-                    possibleSolutions={possibleSolutions}
-                    updatedProtocol={updatedProtocol}
-                  />
-                </TabsContent>
+                    {/* § 2. What Went Wrong — problems with matched solutions */}
+                    <section className="space-y-3">
+                      <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">What Went Wrong</h3>
 
-                {/* Chat */}
-                <TabsContent value="chat">
-                  <div className="h-[calc(100vh-14rem)] rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
-                    <ChatPanel
-                      protocolText={protocolText}
-                      experimentSummary={experimentSummary}
-                      diagnosisSummary={diagnosisSummary}
-                      initialQuestions={followUpQuestions}
-                      skillText={skillText}
-                    />
+                      {sortedProblems === null ? (
+                        <SectionSkeleton rows={4} />
+                      ) : sortedProblems.length === 0 ? (
+                        <Card>
+                          <div className="flex items-center gap-3 text-green-700">
+                            <CheckCircle className="w-5 h-5" />
+                            <p className="text-sm font-medium">
+                              No major problems detected! Your experiment looks like it went well.
+                            </p>
+                          </div>
+                        </Card>
+                      ) : (
+                        <>
+                          {sortedProblems.map((prob, i) => {
+                            const solution = solutionMap.get(i);
+                            return (
+                              <Card key={i}>
+                                <div className="space-y-3">
+                                  {/* Problem */}
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      {severityBadge(prob.severity)}
+                                      <h4 className="text-sm font-semibold text-slate-800">{prob.title}</h4>
+                                      {prob.relatedProtocolStep && (
+                                        <span className="text-xs text-slate-400">Step {prob.relatedProtocolStep}</span>
+                                      )}
+                                    </div>
+                                    <div className="text-sm text-slate-600 space-y-1">
+                                      <p><strong>Evidence:</strong> {prob.evidence}</p>
+                                      <p><strong>Likely cause:</strong> {prob.likelyCause}</p>
+                                    </div>
+                                  </div>
+
+                                  {/* Matched solution */}
+                                  {solution && (
+                                    <div className="border-t border-slate-100 pt-3">
+                                      <h5 className="text-sm font-medium text-slate-700 flex items-center gap-2 mb-2">
+                                        <Lightbulb className="w-4 h-4 text-amber-500" />
+                                        How to fix it
+                                      </h5>
+                                      <ul className="text-sm text-slate-600 space-y-1 ml-6">
+                                        {solution.solutions.map((s, j) => (
+                                          <li key={j} className="list-disc">{s}</li>
+                                        ))}
+                                      </ul>
+                                      {solution.protocolChanges && (
+                                        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
+                                          <strong>Protocol change:</strong> {solution.protocolChanges}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </Card>
+                            );
+                          })}
+
+                          {/* Unmatched solutions */}
+                          {unmatchedSolutions.length > 0 && (
+                            <div className="space-y-3">
+                              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Additional Fixes</h4>
+                              {unmatchedSolutions.map((sol, i) => (
+                                <Card key={i}>
+                                  <div className="space-y-2">
+                                    <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                      <Lightbulb className="w-4 h-4 text-amber-500" />
+                                      {sol.problem}
+                                    </h4>
+                                    <ul className="text-sm text-slate-600 space-y-1 ml-6">
+                                      {sol.solutions.map((s, j) => (
+                                        <li key={j} className="list-disc">{s}</li>
+                                      ))}
+                                    </ul>
+                                    {sol.protocolChanges && (
+                                      <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
+                                        <strong>Protocol change:</strong> {sol.protocolChanges}
+                                      </div>
+                                    )}
+                                  </div>
+                                </Card>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {/* Solutions still loading */}
+                      {sortedProblems && sortedProblems.length > 0 && possibleSolutions === null && (
+                        <SectionSkeleton rows={2} />
+                      )}
+                    </section>
+
+                    {/* § 3. Export Bar */}
+                    <section className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-6">
+                      <Button variant="secondary" size="sm" onClick={handleDownloadReport}>
+                        <Download className="w-3.5 h-3.5" />
+                        Export Word
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={handleEmailReport}>
+                        <Mail className="w-3.5 h-3.5" />
+                        Email
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={handleCopyReport}>
+                        {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copied ? "Copied" : "Copy"}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          const reportData: DiagnosisReportData = {
+                            source: "diagnosis",
+                            protocolTitle: protocolFileName?.replace(/\.[^.]+$/, "") || "Experiment",
+                            experimentSummary,
+                            dataInterpretations: dataInterpretations ?? [],
+                            diagnosedProblems: diagnosedProblems ?? [],
+                            possibleSolutions: possibleSolutions ?? [],
+                            updatedProtocol: updatedProtocol ?? "",
+                          };
+                          sessionStorage.removeItem("fmp:reportMarkdown");
+                          sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
+                          router.push("/report");
+                        }}
+                      >
+                        <ScrollText className="w-3.5 h-3.5" />
+                        Full Report
+                      </Button>
+                    </section>
                   </div>
                 </TabsContent>
               </Tabs>
+
+              {/* Spacer for mobile before chat */}
+              <div className="lg:hidden h-4" />
+            </div>
+
+            {/* Right: Sticky Chat Panel */}
+            <div className="lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] h-[500px] rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+              <ChatPanel
+                protocolText={protocolText}
+                experimentSummary={experimentSummary}
+                diagnosisSummary={diagnosisSummary}
+                initialQuestions={followUpQuestions}
+                skillText={skillText}
+              />
+            </div>
           </div>
-        )}
+          );
+        })()}
       </main>
       </div>
     </div>

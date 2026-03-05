@@ -16,7 +16,8 @@ Rules:
 - Preserve all existing formatting (headings, tables, lists, bold, etc.) unless the user asks you to change formatting.
 - Only modify the parts the user asked about. Leave everything else unchanged.
 - If the user asks to add a section, place it in a logical position within the document.
-- Do not add commentary outside the markdown and confirmation line.`;
+- Do not add commentary outside the markdown and confirmation line.
+- Keep all generated text short — one sentence per point. Use bullet points, not paragraphs.`;
 
 export async function POST(request: NextRequest) {
   const denied = await requireAuth({ rateLimit: 15, rateWindow: 60_000 });

@@ -23,7 +23,8 @@ Rules — follow these strictly:
 - For instrument data: name the instrument, cite specific values, compare to expected ranges.
 - Ask ONE focused follow-up question at a time, not a list.
 - Be blunt. Say "That's degraded RNA" not "It appears there may be some degradation."
-- Use markdown sparingly — bold for key terms only.`;
+- Use markdown sparingly — bold for key terms only.
+- Always use bullet points for any list or multi-part answer.`;
 
 export async function POST(request: NextRequest) {
   const denied = await requireAuth({ rateLimit: 30, rateWindow: 60_000 });

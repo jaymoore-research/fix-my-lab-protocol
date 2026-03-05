@@ -74,7 +74,7 @@ Line 1 — data interpretation:
 {"type":"dataInterpretation","data":[{"file":"<filename>","summary":"<what this data shows>","concerns":["<specific concern from the data>"]}]}
 
 Line 2 — diagnosed problems:
-{"type":"diagnosedProblems","data":[{"title":"<short title>","evidence":"<what in the data/summary points to this>","likelyCause":"<most likely cause>","severity":"high|medium|low","relatedProtocolStep":<int|null>}]}
+{"type":"diagnosedProblems","data":[{"title":"<short title>","evidence":"<what in the data/summary points to this>","likelyCause":"<most likely cause>","severity":"high|medium|low","relatedProtocolStep":<int|null>,"excerpt":"<exact verbatim text from the protocol that needs changing>","replacement":"<improved replacement text>"}]}
 
 Line 3 — possible solutions:
 {"type":"possibleSolutions","data":[{"problem":"<matches a diagnosed problem title>","solutions":["<actionable fix>"],"protocolChanges":"<specific protocol text change, or null>"}]}
@@ -86,13 +86,19 @@ Line 5 — follow-up questions to ask the researcher:
 {"type":"followUpQuestions","data":["<probing question about their technique, reagents, equipment, or observations>"]}
 
 ## Guidelines
+- For each diagnosed problem, find the exact verbatim text from the protocol that needs changing and provide it as "excerpt" (the original text) and "replacement" (the improved text). If the problem is not tied to specific protocol text (e.g. it's about technique or reagent quality), omit these fields.
 - Be specific about what you see in the data. Reference actual values, bands, patterns.
 - For images (gels, blots, plates): describe what you observe — band sizes, intensities, unexpected bands, smearing, no signal, etc.
 - For instrument data: identify the instrument/software, state expected vs observed values, flag anything outside normal ranges.
 - severity: "high" = experiment failed or gave wrong results; "medium" = reduced quality/yield; "low" = minor issue
 - Follow-up questions should be things a senior researcher would ask to narrow down the problem — e.g. "How old is your enzyme stock?", "Did you see bubbles during loading?", "What was the actual room temperature?"
 - Generate 3-5 follow-up questions that demonstrate real debugging skill
-- If the data actually looks good, say so! Not every experiment fails.`;
+- If the data actually looks good, say so! Not every experiment fails.
+
+Style:
+- Keep all text SHORT — one sentence per field max.
+- Use bullet points, not paragraphs.
+- No filler, no hedging. Be direct.`;
 
 export async function POST(request: NextRequest) {
   const denied = await requireAuth({ rateLimit: 10, rateWindow: 60_000 });

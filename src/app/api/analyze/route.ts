@@ -37,7 +37,12 @@ Field guidelines:
 - replacement: proposed replacement text. null if no specific text change.
 - improvedProtocol: complete ready-to-use Markdown with ## headings, numbered steps, **bold** for key values (temps, concentrations, times), tables where appropriate. Incorporates all fixes and optimizations.
 - reagentProducts: extract ALL reagents, chemicals, kits, and consumables mentioned that have a supplier and catalog number.
-- references: 3–5 key references. searchQuery should be a concise 3–6 word PubMed query using method name + key technique + first author surname if known (e.g. "Kishi SABER-FISH signal amplification 2019"). Avoid overly long queries — PubMed works best with short precise terms.`;
+- references: 3–5 key references. searchQuery should be a concise 3–6 word PubMed query using method name + key technique + first author surname if known (e.g. "Kishi SABER-FISH signal amplification 2019"). Avoid overly long queries — PubMed works best with short precise terms.
+
+Style:
+- Keep all descriptions and suggestions SHORT — one sentence max.
+- Use bullet points, not paragraphs.
+- No filler, no hedging, no "It is recommended that…". Be direct.`;
 
 function getUserPrompt(text: string, mode: string, skillText?: string): string {
   let prompt: string;

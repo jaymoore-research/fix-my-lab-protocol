@@ -20,6 +20,7 @@ interface AnnotatedProtocolProps {
   improvedText?: string; // accepted but not used for document base (excerpts don't survive rewriting)
   issues: ProtocolIssue[];
   optimizations: ProtocolOptimization[];
+  onWorkingTextChange?: (text: string) => void;
 }
 
 type AnnotationState = "pending" | "accepted" | "ignored";
@@ -285,6 +286,7 @@ export function AnnotatedProtocol({
   protocolText,
   issues,
   optimizations,
+  onWorkingTextChange,
 }: AnnotatedProtocolProps) {
   // Always use protocolText as the base — annotation excerpts are matched against
   // the original text, so the improved protocol (which rewrites those phrases) cannot
@@ -363,9 +365,9 @@ export function AnnotatedProtocol({
       const excerpt = excerpts[originalIdx];
       const pos = findIn(workingText, excerpt);
       if (pos !== -1) {
-        setWorkingText(
-          (prev) => prev.slice(0, pos) + ann.replacement! + prev.slice(pos + excerpt.length)
-        );
+        const newText = workingText.slice(0, pos) + ann.replacement! + workingText.slice(pos + excerpt.length);
+        setWorkingText(newText);
+        onWorkingTextChange?.(newText);
       }
     }
     setStates((prev) => ({ ...prev, [originalIdx]: "accepted" }));

@@ -18,6 +18,8 @@ export interface DiagnosedProblem {
   likelyCause: string;
   severity: "high" | "medium" | "low";
   relatedProtocolStep: number | null;
+  excerpt?: string;
+  replacement?: string;
 }
 
 export interface PossibleSolution {

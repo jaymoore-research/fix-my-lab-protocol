@@ -87,74 +87,44 @@ export function buildAnalysisReport(data: AnalysisReportData): string {
 export function buildDiagnosisReport(data: DiagnosisReportData): string {
   const lines: string[] = [];
 
-  lines.push(`# Experiment Report: ${data.protocolTitle}`);
+  lines.push(`# ${data.protocolTitle}`);
   lines.push("");
 
-  // Experiment Summary
   if (data.experimentSummary) {
-    lines.push("## Summary of What Happened");
-    lines.push("");
+    lines.push("## Summary");
     lines.push(data.experimentSummary);
     lines.push("");
   }
 
-  // Data Review
   if (data.dataInterpretations.length > 0) {
-    lines.push("## Data Review");
-    lines.push("");
+    lines.push("## Data");
     for (const di of data.dataInterpretations) {
-      lines.push(`### ${di.file}`);
-      lines.push("");
-      lines.push(di.summary);
-      if (di.concerns.length > 0) {
-        lines.push("");
-        lines.push("**Concerns:**");
-        for (const c of di.concerns) {
-          lines.push(`- ${c}`);
-        }
-      }
-      lines.push("");
+      const concern = di.concerns.length > 0 ? ` — ${di.concerns[0]}` : "";
+      lines.push(`- **${di.file}:** ${di.summary}${concern}`);
     }
+    lines.push("");
   }
 
-  // Problems
   if (data.diagnosedProblems.length > 0) {
-    lines.push("## Evaluation");
-    lines.push("");
+    lines.push("## Problems");
     for (const prob of data.diagnosedProblems) {
       const sev = prob.severity.charAt(0).toUpperCase() + prob.severity.slice(1);
-      const step = prob.relatedProtocolStep ? ` (Step ${prob.relatedProtocolStep})` : "";
-      lines.push(`### [${sev}] ${prob.title}${step}`);
-      lines.push("");
-      lines.push(`**Evidence:** ${prob.evidence}`);
-      lines.push("");
-      lines.push(`**Likely cause:** ${prob.likelyCause}`);
-      lines.push("");
+      lines.push(`- **[${sev}] ${prob.title}** — ${prob.likelyCause}`);
     }
+    lines.push("");
   }
 
-  // Solutions
   if (data.possibleSolutions.length > 0) {
     lines.push("## Solutions");
-    lines.push("");
     for (const sol of data.possibleSolutions) {
-      lines.push(`### ${sol.problem}`);
-      lines.push("");
-      for (const s of sol.solutions) {
-        lines.push(`- ${s}`);
-      }
-      if (sol.protocolChanges) {
-        lines.push("");
-        lines.push(`> **Protocol change:** ${sol.protocolChanges}`);
-      }
-      lines.push("");
+      const change = sol.protocolChanges ? ` *(${sol.protocolChanges})*` : "";
+      lines.push(`- **${sol.problem}:** ${sol.solutions[0]}${change}`);
     }
+    lines.push("");
   }
 
-  // Updated Protocol
   if (data.updatedProtocol) {
     lines.push("## Updated Protocol");
-    lines.push("");
     lines.push(data.updatedProtocol);
     lines.push("");
   }

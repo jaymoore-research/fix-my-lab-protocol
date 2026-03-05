@@ -751,136 +751,55 @@ export default function Home() {
                 </TabsTrigger>
               </TabsList>
 
-              {/* Combined Analysis — Steps with inline Issues & Optimizations */}
+              {/* Overview — General notes only */}
               <TabsContent value="analysis">
                 {analysis === null ? (
-                  <SectionSkeleton rows={4} />
+                  <SectionSkeleton rows={3} />
                 ) : (
                 <div className="space-y-3">
-                  {/* General issues (not tied to a step) */}
+                  {/* Summary */}
+                  {analysis.summary && (
+                    <Card>
+                      <p className="text-sm text-slate-700 leading-relaxed">{analysis.summary}</p>
+                    </Card>
+                  )}
+
+                  {/* General issues and suggestions (not tied to a specific step) */}
                   {(() => {
                     const generalIssues = analysis.issues.filter((i) => !i.step);
                     const generalOpts = analysis.optimizations.filter((o) => !o.step);
                     if (generalIssues.length === 0 && generalOpts.length === 0) return null;
                     return (
-                      <Card>
-                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3">General</h3>
-                        <div className="space-y-2.5">
-                          {generalIssues.map((issue, i) => (
-                            <div key={`gi-${i}`} className={`flex items-start gap-2.5 rounded-lg p-2.5 ${
-                              issue.severity === "critical" ? "bg-red-50" :
-                              issue.severity === "warning" ? "bg-amber-50" : "bg-blue-50"
-                            }`}>
-                              {issue.severity === "critical" && <AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />}
-                              {issue.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />}
-                              {issue.severity === "info" && <Info className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />}
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1.5 mb-0.5">
-                                  <Badge variant={issue.severity === "critical" ? "error" : issue.severity === "warning" ? "warning" : "info"}>
-                                    {issue.severity}
-                                  </Badge>
-                                </div>
-                                <p className="text-sm text-slate-800">{issue.description}</p>
-                                <p className="text-xs text-slate-500 mt-1"><span className="font-medium">Suggestion:</span> {issue.suggestion}</p>
-                              </div>
-                            </div>
-                          ))}
-                          {generalOpts.map((opt, i) => (
-                            <div key={`go-${i}`} className="flex items-start gap-2.5 rounded-lg p-2.5 bg-purple-50">
-                              <Lightbulb className="w-4 h-4 text-purple-500 mt-0.5 flex-shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm text-slate-800">{opt.description}</p>
-                                <p className="text-xs text-slate-500 mt-1"><span className="font-medium">Impact:</span> {opt.impact}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </Card>
+                      <div className="space-y-2">
+                        {generalIssues.map((issue, i) => (
+                          <div key={`gi-${i}`} className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white border border-slate-200">
+                            <Badge variant={issue.severity === "critical" ? "error" : issue.severity === "warning" ? "warning" : "info"}>
+                              {issue.severity}
+                            </Badge>
+                            <p className="text-sm text-slate-700 flex-1 min-w-0">{issue.description}</p>
+                          </div>
+                        ))}
+                        {generalOpts.map((opt, i) => (
+                          <div key={`go-${i}`} className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white border border-slate-200">
+                            <Lightbulb className="w-4 h-4 text-purple-500 flex-shrink-0" />
+                            <p className="text-sm text-slate-700 flex-1 min-w-0">{opt.description}</p>
+                          </div>
+                        ))}
+                      </div>
                     );
                   })()}
 
-                  {/* Steps with their issues and optimizations */}
-                  {analysis.steps.map((step) => {
-                    const stepIssues = analysis.issues.filter((i) => i.step === step.number);
-                    const stepOpts = analysis.optimizations.filter((o) => o.step === step.number);
-                    const hasCritical = stepIssues.some((i) => i.severity === "critical");
-                    const hasWarning = stepIssues.some((i) => i.severity === "warning");
+                  {/* Counts summary */}
+                  {(analysis.issues.length > 0 || analysis.optimizations.length > 0) && (
+                    <p className="text-xs text-slate-400 pt-2">
+                      {analysis.issues.length} issue{analysis.issues.length !== 1 ? "s" : ""} · {analysis.optimizations.length} suggestion{analysis.optimizations.length !== 1 ? "s" : ""} · See Review tab for inline details
+                    </p>
+                  )}
 
-                    return (
-                      <Card key={step.number} className={`${
-                        hasCritical ? "border-l-4 border-l-red-400" :
-                        hasWarning ? "border-l-4 border-l-amber-400" :
-                        stepIssues.length > 0 ? "border-l-4 border-l-blue-400" :
-                        stepOpts.length > 0 ? "border-l-4 border-l-purple-400" : ""
-                      }`}>
-                        {/* Step header */}
-                        <div className="flex items-start gap-3">
-                          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5 ${
-                            hasCritical ? "bg-red-100 text-red-700" :
-                            hasWarning ? "bg-amber-100 text-amber-700" :
-                            "bg-blue-100 text-blue-700"
-                          }`}>
-                            {step.number}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm text-slate-800 font-medium">{step.description}</p>
-                            <div className="flex flex-wrap gap-1.5 mt-1.5">
-                              {step.duration && (
-                                <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{step.duration}</span>
-                              )}
-                              {step.temperature && (
-                                <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{step.temperature}</span>
-                              )}
-                              {step.reagents?.map((r) => (
-                                <span key={r} className="inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600">{r}</span>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Inline issues and optimizations for this step */}
-                        {(stepIssues.length > 0 || stepOpts.length > 0) && (
-                          <div className="mt-3 ml-10 space-y-2">
-                            {stepIssues.map((issue, i) => (
-                              <div key={`i-${i}`} className={`flex items-start gap-2.5 rounded-lg p-2.5 ${
-                                issue.severity === "critical" ? "bg-red-50" :
-                                issue.severity === "warning" ? "bg-amber-50" : "bg-blue-50"
-                              }`}>
-                                {issue.severity === "critical" && <AlertTriangle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />}
-                                {issue.severity === "warning" && <AlertTriangle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />}
-                                {issue.severity === "info" && <Info className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-1.5 mb-0.5">
-                                    <Badge variant={issue.severity === "critical" ? "error" : issue.severity === "warning" ? "warning" : "info"}>
-                                      {issue.severity}
-                                    </Badge>
-                                  </div>
-                                  <p className="text-sm text-slate-800">{issue.description}</p>
-                                  <p className="text-xs text-slate-500 mt-1"><span className="font-medium">Suggestion:</span> {issue.suggestion}</p>
-                                </div>
-                              </div>
-                            ))}
-                            {stepOpts.map((opt, i) => (
-                              <div key={`o-${i}`} className="flex items-start gap-2.5 rounded-lg p-2.5 bg-purple-50">
-                                <Lightbulb className="w-4 h-4 text-purple-500 mt-0.5 flex-shrink-0" />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm text-slate-800">{opt.description}</p>
-                                  <p className="text-xs text-slate-500 mt-1"><span className="font-medium">Impact:</span> {opt.impact}</p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </Card>
-                    );
-                  })}
-
-                  {/* Summary footer */}
                   {analysis.issues.length === 0 && analysis.optimizations.length === 0 && (
                     <Card className="text-center">
-                      <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
-                      <p className="text-lg font-medium text-slate-800">No issues detected</p>
-                      <p className="text-slate-500">Your protocol looks good!</p>
+                      <CheckCircle className="w-10 h-10 text-green-500 mx-auto mb-2" />
+                      <p className="text-sm font-medium text-slate-800">No issues detected</p>
                     </Card>
                   )}
                 </div>

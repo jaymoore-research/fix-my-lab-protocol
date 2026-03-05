@@ -73,7 +73,11 @@ Guidelines:
 - Generate 2-4 stages relevant to this protocol, with 2-4 issues per stage
 - severity "high" = experiment likely fails or gives wrong results; "medium" = reduced quality/yield; "low" = minor inconvenience
 - Keep solutions actionable and specific
-- communitySearchQueries should be what a frustrated researcher would type into Reddit or ResearchGate`;
+- communitySearchQueries should be what a frustrated researcher would type into Reddit or ResearchGate
+
+Style:
+- Keep titles, descriptions, causes, and solutions SHORT — one sentence each max.
+- Use bullet points, not paragraphs. No filler or hedging.`;
 
 export async function POST(request: NextRequest) {
   const denied = await requireAuth({ rateLimit: 10, rateWindow: 60_000 });

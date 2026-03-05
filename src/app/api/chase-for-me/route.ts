@@ -76,7 +76,8 @@ Guidelines for email body:
 - No greeting, no sign-off, no signature, no pleasantries.
 - State the product (with catalog number if available), state the problem in one sentence, ask one specific question.
 - Example: "We're using [Product X] (Cat# 12345) for [application] and found [issue]. Is [specific question]?"
-- The subject line should be crisp: "Question re: [Product] – [topic in ≤6 words]"`;
+- The subject line should be crisp: "Question re: [Product] – [topic in ≤6 words]"
+- Keep all text short and direct. One sentence per point. No filler.`;
 
 function buildUserPrompt(req: ChaseRequest): string {
   const issuesList = req.issues
