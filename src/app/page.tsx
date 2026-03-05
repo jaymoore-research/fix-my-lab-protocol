@@ -852,6 +852,132 @@ export default function Home() {
               </TabsContent>
 
 
+              {/* Reagents & Products */}
+              <TabsContent value="reagents">
+                {reagentProducts === null ? (
+                  <SectionSkeleton rows={3} />
+                ) : reagentProducts.length === 0 ? (
+                  <Card className="text-center py-10">
+                    <Beaker className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500">No reagents or products identified in this protocol.</p>
+                  </Card>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                        <Beaker className="w-5 h-5 text-teal-600" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-slate-900">Reagents &amp; Products</h3>
+                        <p className="text-sm text-slate-500 mt-0.5">{reagentProducts.length} reagent{reagentProducts.length !== 1 ? 's' : ''} identified in this protocol.</p>
+                      </div>
+                    </div>
+                    {productsLoading && (
+                      <Card>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Looking up product information...</span>
+                        </div>
+                      </Card>
+                    )}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {reagentProducts.map((product, i) => {
+                        const info = productInfo[product.catalogNumber];
+                        return (
+                          <Card key={i} className="p-4">
+                            <div className="flex-1 min-w-0">
+                              {info?.productUrl ? (
+                                <a
+                                  href={info.productUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1 group"
+                                >
+                                  {product.name}
+                                  <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                                </a>
+                              ) : (
+                                <p className="text-sm font-medium text-slate-800">{product.name}</p>
+                              )}
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
+                              </p>
+                              <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
+                            </div>
+                            {info?.description && (
+                              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2 mt-2">
+                              {product.storageConditions && (
+                                <Badge variant="info">{product.storageConditions}</Badge>
+                              )}
+                              {product.hazards && (
+                                <Badge variant="warning">{product.hazards}</Badge>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* Common Issues */}
+              <TabsContent value="potential-issues">
+                {analysis ? (
+                  <PotentialIssues analysis={analysis} protocolText={protocolText} prefetchedData={potentialIssuesData} prefetchedLoading={potentialIssuesLoading} />
+                ) : (
+                  <SectionSkeleton rows={3} />
+                )}
+              </TabsContent>
+
+              {/* Literature */}
+              <TabsContent value="literature">
+                <div className="space-y-4">
+                  {/* AI-suggested references — fetches real PubMed data + relevant excerpt */}
+                  {references !== null && references.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">AI-Identified References</h3>
+                      {references.map((ref, i) => (
+                        <AiReferenceCard key={i} ref_={ref} index={i} />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* PubMed results with abstracts */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
+                      <BookOpen className="w-4 h-4" />
+                      PubMed Results
+                    </h3>
+                    {literatureLoading ? (
+                      <Card>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Searching PubMed for related publications...</span>
+                        </div>
+                      </Card>
+                    ) : literature.length === 0 ? (
+                      <Card>
+                        <p className="text-sm text-slate-500">No articles found.</p>
+                      </Card>
+                    ) : (
+                      literature.map((article, i) => (
+                        <PubMedCard
+                          key={article.pmid}
+                          article={article}
+                          hlTerms={analysis ? getHighlightTerms(analysis) : []}
+                          protocolTitle={protocolMeta?.protocolTitle}
+                          index={i}
+                        />
+                      ))
+                    )}
+                  </div>
+
+                </div>
+              </TabsContent>
+
               {/* Community */}
               <TabsContent value="community">
                 <div className="space-y-6">
@@ -954,127 +1080,10 @@ export default function Home() {
                 </div>
               </TabsContent>
 
-              {/* Literature */}
-              <TabsContent value="literature">
-                <div className="space-y-4">
-                  {/* AI-suggested references — fetches real PubMed data + relevant excerpt */}
-                  {references !== null && references.length > 0 && (
-                    <div className="space-y-3">
-                      <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">AI-Identified References</h3>
-                      {references.map((ref, i) => (
-                        <AiReferenceCard key={i} ref_={ref} index={i} />
-                      ))}
-                    </div>
-                  )}
-
-                  {/* PubMed results with abstracts */}
-                  <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-                      <BookOpen className="w-4 h-4" />
-                      PubMed Results
-                    </h3>
-                    {literatureLoading ? (
-                      <Card>
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Searching PubMed for related publications...</span>
-                        </div>
-                      </Card>
-                    ) : literature.length === 0 ? (
-                      <Card>
-                        <p className="text-sm text-slate-500">No articles found.</p>
-                      </Card>
-                    ) : (
-                      literature.map((article, i) => (
-                        <PubMedCard
-                          key={article.pmid}
-                          article={article}
-                          hlTerms={analysis ? getHighlightTerms(analysis) : []}
-                          protocolTitle={protocolMeta?.protocolTitle}
-                          index={i}
-                        />
-                      ))
-                    )}
-                  </div>
-
-                </div>
-              </TabsContent>
-
-              {/* Reagents & Products */}
-              <TabsContent value="reagents">
-                {reagentProducts === null ? (
-                  <SectionSkeleton rows={3} />
-                ) : reagentProducts.length === 0 ? (
-                  <Card className="text-center py-10">
-                    <Beaker className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-500">No reagents or products identified in this protocol.</p>
-                  </Card>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
-                        <Beaker className="w-5 h-5 text-teal-600" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900">Reagents &amp; Products</h3>
-                        <p className="text-sm text-slate-500 mt-0.5">{reagentProducts.length} reagent{reagentProducts.length !== 1 ? 's' : ''} identified in this protocol.</p>
-                      </div>
-                    </div>
-                    {productsLoading && (
-                      <Card>
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Looking up product information...</span>
-                        </div>
-                      </Card>
-                    )}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {reagentProducts.map((product, i) => {
-                        const info = productInfo[product.catalogNumber];
-                        return (
-                          <Card key={i} className="p-4">
-                            <div className="flex-1 min-w-0">
-                              {info?.productUrl ? (
-                                <a
-                                  href={info.productUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1 group"
-                                >
-                                  {product.name}
-                                  <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
-                                </a>
-                              ) : (
-                                <p className="text-sm font-medium text-slate-800">{product.name}</p>
-                              )}
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
-                              </p>
-                              <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
-                            </div>
-                            {info?.description && (
-                              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
-                            )}
-                            <div className="flex flex-wrap items-center gap-2 mt-2">
-                              {product.storageConditions && (
-                                <Badge variant="info">{product.storageConditions}</Badge>
-                              )}
-                              {product.hazards && (
-                                <Badge variant="warning">{product.hazards}</Badge>
-                              )}
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </TabsContent>
-
-              {/* Common Issues */}
-              <TabsContent value="potential-issues">
+              {/* Chase for Me */}
+              <TabsContent value="chase-for-me">
                 {analysis ? (
-                  <PotentialIssues analysis={analysis} protocolText={protocolText} prefetchedData={potentialIssuesData} prefetchedLoading={potentialIssuesLoading} />
+                  <ChaseForMe analysis={analysis} protocolText={protocolText} prefetchedEmails={chaseEmails} prefetchedLoading={chaseLoading} />
                 ) : (
                   <SectionSkeleton rows={3} />
                 )}
@@ -1086,16 +1095,26 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 mt-16 py-6">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center text-sm text-slate-400">
-          Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 text-sm text-slate-400">
           <a
-            href="https://jaydata.bio"
+            href="https://buymeacoffee.com/jaydata"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-600 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FFDD00] text-slate-900 font-medium rounded-lg hover:bg-[#FFDD00]/90 transition-colors text-sm"
           >
-            jaydata.bio
+            <span>☕</span> Buy me a coffee
           </a>
+          <div>
+            Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
+            <a
+              href="https://jaydata.bio"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-600 transition-colors"
+            >
+              jaydata.bio
+            </a>
+          </div>
         </div>
       </footer>
       </div>
