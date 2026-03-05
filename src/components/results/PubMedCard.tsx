@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ExternalLink, ChevronDown, ChevronUp, BookOpen } from "lucide-react";
+import { ExternalLink, ChevronDown, ChevronUp, BookOpen, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { HighlightedText } from "@/components/ui/HighlightedText";
+import { useProtocolContext } from "@/context/ProtocolContext";
 import type { LiteratureArticle } from "@/types/analysis";
 
 interface PubMedCardProps {
@@ -17,6 +18,7 @@ export function PubMedCard({ article, hlTerms = [], protocolTitle, index = 0 }: 
   const [excerpt, setExcerpt] = useState<string | null>(null);
   const [abstractExpanded, setAbstractExpanded] = useState(false);
   const hasFetched = useRef(false);
+  const { addNote } = useProtocolContext();
 
   useEffect(() => {
     if (!article.abstract || hasFetched.current) return;
@@ -146,6 +148,16 @@ export function PubMedCard({ article, hlTerms = [], protocolTitle, index = 0 }: 
               <ExternalLink className="w-3 h-3" />
             </a>
           )}
+          <button
+            onClick={() => {
+              const citation = `${authorLine} "${article.title}" ${article.journal} (${article.pubDate}). PMID: ${article.pmid}`;
+              addNote("literature", citation);
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors"
+          >
+            <Plus className="w-3 h-3" />
+            Add reference
+          </button>
         </div>
       </div>
     </Card>

@@ -12,9 +12,11 @@ import {
   CheckCircle2,
   Search,
   TriangleAlert,
+  Plus,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useProtocolContext } from "@/context/ProtocolContext";
 import type { AnalysisResult } from "@/types/analysis";
 import type { PotentialIssuesResult, KnownIssue } from "@/app/api/potential-issues/route";
 
@@ -45,6 +47,7 @@ const SEVERITY_STYLES: Record<KnownIssue["severity"], { badge: string; icon: Rea
 
 function IssueCard({ issue }: { issue: KnownIssue }) {
   const [expanded, setExpanded] = useState(false);
+  const { addNote } = useProtocolContext();
   const styles = SEVERITY_STYLES[issue.severity];
 
   return (
@@ -100,8 +103,8 @@ function IssueCard({ issue }: { issue: KnownIssue }) {
             </div>
           </div>
 
-          {/* Search more */}
-          <div className="flex items-center gap-2 pt-1">
+          {/* Search more + Add to protocol */}
+          <div className="flex items-center gap-2 pt-1 flex-wrap">
             <a
               href={`https://www.reddit.com/search/?q=${encodeURIComponent(issue.searchQuery)}&restrict_sr=false`}
               target="_blank"
@@ -131,6 +134,17 @@ function IssueCard({ issue }: { issue: KnownIssue }) {
               <Globe className="w-3 h-3" />
               Google
             </a>
+            <span className="text-slate-300">·</span>
+            <button
+              onClick={() => {
+                const noteContent = `[${issue.severity.toUpperCase()}] ${issue.title}: ${issue.solutions[0] || issue.description}`;
+                addNote("common-issues", noteContent);
+              }}
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              Add to protocol
+            </button>
           </div>
         </div>
       )}

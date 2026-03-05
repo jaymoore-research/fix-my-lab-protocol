@@ -11,6 +11,8 @@ import {
   XCircle,
   CheckCheck,
   MinusCircle,
+  Pencil,
+  Eye,
 } from "lucide-react";
 import type { ProtocolIssue, ProtocolOptimization, TextAnnotation } from "@/types/analysis";
 import { buildAnnotations } from "@/lib/utils/textAnnotations";
@@ -280,6 +282,25 @@ function buildMarkdownComponents(ctx: ProcessCtx) {
   };
 }
 
+/* ── Truncated text ───────────────────────────────────────────── */
+
+function TruncatedText({ text, limit, className }: { text: string; limit: number; className?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  if (text.length <= limit) return <p className={className}>{text}</p>;
+  return (
+    <p className={className}>
+      {expanded ? text : `${text.slice(0, limit).trimEnd()}…`}
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
+        className="ml-1 text-blue-500 hover:text-blue-700 font-medium"
+      >
+        {expanded ? "less" : "more"}
+      </button>
+    </p>
+  );
+}
+
 /* ── Component ────────────────────────────────────────────────── */
 
 export function AnnotatedProtocol({
@@ -294,6 +315,7 @@ export function AnnotatedProtocol({
   const [workingText, setWorkingText] = useState(protocolText);
   const [states, setStates] = useState<Record<number, AnnotationState>>({});
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const docRef = useRef<HTMLDivElement>(null);
   const spanRefs = useRef<Map<number, HTMLElement>>(new Map());
@@ -473,18 +495,40 @@ export function AnnotatedProtocol({
                 <div className="w-3 h-3 rounded-full bg-slate-300" />
               </div>
               <span className="text-xs text-slate-400 ml-2 font-medium tracking-wide uppercase">
-                Protocol — Review Mode
+                Protocol — {editing ? "Edit Mode" : "Review Mode"}
               </span>
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                className="ml-auto flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 bg-white border border-slate-200 rounded-md px-2.5 py-1 transition-colors"
+              >
+                {editing ? (
+                  <><Eye className="w-3.5 h-3.5" /> Review</>
+                ) : (
+                  <><Pencil className="w-3.5 h-3.5" /> Edit</>
+                )}
+              </button>
             </div>
 
-            <div
-              ref={docRef}
-              className="px-10 py-10 max-h-[70vh] overflow-y-auto font-serif text-[15px] leading-[1.9] text-slate-700"
-            >
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                {markdownText}
-              </ReactMarkdown>
-            </div>
+            {editing ? (
+              <textarea
+                value={workingText}
+                onChange={(e) => {
+                  setWorkingText(e.target.value);
+                  onWorkingTextChange?.(e.target.value);
+                }}
+                className="w-full px-10 py-10 max-h-[70vh] min-h-[40vh] overflow-y-auto font-mono text-sm leading-relaxed text-slate-700 border-0 focus:outline-none focus:ring-0 resize-y"
+              />
+            ) : (
+              <div
+                ref={docRef}
+                className="px-10 py-10 max-h-[70vh] overflow-y-auto font-serif text-[15px] leading-[1.9] text-slate-700"
+              >
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                  {markdownText}
+                </ReactMarkdown>
+              </div>
+            )}
           </div>
         </div>
 
@@ -551,14 +595,13 @@ export function AnnotatedProtocol({
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed">{ann.description}</p>
+                  <TruncatedText text={ann.description} limit={200} className="text-xs text-slate-700 leading-relaxed" />
 
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    <span className="font-medium text-slate-600">
-                      {ann.severity === "optimization" ? "Impact:" : "Fix:"}
-                    </span>{" "}
-                    {ann.suggestion}
-                  </p>
+                  <TruncatedText
+                    text={`${ann.severity === "optimization" ? "Impact:" : "Fix:"} ${ann.suggestion}`}
+                    limit={200}
+                    className="text-xs text-slate-500 mt-1 leading-relaxed"
+                  />
 
                   {ann.replacement && isActive && annState === "pending" && (
                     <div className="mt-2 rounded bg-slate-50 border border-slate-200 p-2 font-mono text-[11px] space-y-1">

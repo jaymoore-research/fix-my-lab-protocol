@@ -36,6 +36,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
+import { ProtocolProvider, useProtocolContext } from "@/context/ProtocolContext";
+import { ProtocolPanel } from "@/components/results/ProtocolPanel";
 import { exportToDocx, exportToPdf, copyToClipboard } from "@/lib/export";
 import { ChaseForMe } from "@/components/results/ChaseForMe";
 import { PotentialIssues } from "@/components/results/PotentialIssues";
@@ -101,6 +103,75 @@ function getHighlightTerms(analysis: AnalysisResult): string[] {
 }
 
 
+/** Review tab content — uses ProtocolContext for working text */
+function ReviewTabContent({
+  analysis,
+  protocolText,
+  onShare,
+}: {
+  analysis: AnalysisResult;
+  protocolText: string;
+  onShare: () => void;
+}) {
+  const { workingText, updateWorkingText } = useProtocolContext();
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      {analysis.improvedProtocol && (
+        <Card className="p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 mr-2">Export protocol:</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                await copyToClipboard(workingText);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => exportToDocx(workingText, analysis.protocolTitle)}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Word
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => exportToPdf(workingText, analysis.protocolTitle)}
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              PDF
+            </Button>
+            {typeof navigator !== "undefined" && !!navigator.share && (
+              <Button variant="secondary" size="sm" onClick={onShare}>
+                <Share2 className="w-3.5 h-3.5" />
+                Share
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      <AnnotatedProtocol
+        protocolText={protocolText}
+        improvedText={analysis.improvedProtocol}
+        issues={analysis.issues}
+        optimizations={analysis.optimizations}
+        onWorkingTextChange={updateWorkingText}
+      />
+    </div>
+  );
+}
+
+
 export default function Home() {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
@@ -123,7 +194,7 @@ export default function Home() {
   const [references, setReferences] = useState<ProtocolReference[] | null>(null);
   const [reagentProducts, setReagentProducts] = useState<ReagentProduct[] | null>(null);
   const [improvedProtocol, setImprovedProtocol] = useState<string | null>(null);
-  const [reviewedText, setReviewedText] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("analysis");
 
   // Synthetic full analysis object for child components (null until core sections arrive)
   const analysis: AnalysisResult | null =
@@ -150,7 +221,8 @@ export default function Home() {
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [analysisStatus, setAnalysisStatus] = useState<string | null>(null);
+  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0 });
 
   // Ref to avoid circular dependency: onDrop (useCallback) needs analyzeProtocol,
   // but analyzeProtocol is defined later. The ref is always current.
@@ -221,6 +293,7 @@ export default function Home() {
 
     setAppState("analyzing");
     setError(null);
+    setAnalysisStats({ apiCalls: 0, agents: 0 });
     setProtocolMeta(null);
     setSteps(null);
     setIssues(null);
@@ -228,7 +301,7 @@ export default function Home() {
     setReferences(null);
     setReagentProducts(null);
     setImprovedProtocol(null);
-    setReviewedText(null);
+    setActiveTab("analysis");
     setLiterature([]);
     setLiteratureLoading(false);
     setCommunityThreads([]);
@@ -289,7 +362,6 @@ export default function Home() {
             reagentProducts: [],
             improvedProtocol: "",
           };
-          fetchPotentialIssues(synth, text);
           fetchChaseEmails(synth, text);
         }
       };
@@ -304,12 +376,19 @@ export default function Home() {
           try {
             const obj = JSON.parse(line.trim());
             switch (obj.type) {
+              case "status":
+                setAnalysisStatus(obj.message);
+                if (obj.apiCalls != null || obj.agents != null) {
+                  setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0 });
+                }
+                break;
               case "meta":
                 coreMeta = { protocolTitle: obj.protocolTitle, summary: obj.summary };
                 setProtocolMeta(coreMeta);
+                setAnalysisStatus(null);
                 if (!metaReceived) {
                   metaReceived = true;
-                  setAppState("results");
+                  // Stay on loading screen — switch to results when improvedProtocol arrives
                 }
                 const searchQuery = obj.protocolTitle || text.slice(0, 100);
                 searchLiterature(searchQuery);
@@ -338,8 +417,13 @@ export default function Home() {
                 setReagentProducts(obj.data);
                 if (obj.data?.length > 0) lookupProducts(obj.data);
                 break;
+              case "potentialIssues":
+                setPotentialIssuesData({ success: true, ...obj.data });
+                setPotentialIssuesLoading(false);
+                break;
               case "improvedProtocol":
                 setImprovedProtocol(obj.data);
+                setAppState("results");
                 break;
             }
           } catch {
@@ -430,30 +514,8 @@ export default function Home() {
     }
   };
 
-  const fetchPotentialIssues = async (data: AnalysisResult, text: string) => {
-    setPotentialIssuesLoading(true);
-    try {
-      const res = await fetch("/api/potential-issues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          protocolText: text,
-          protocolTitle: data.protocolTitle,
-          steps: data.steps,
-          issues: data.issues,
-          optimizations: data.optimizations,
-        }),
-      });
-      const result = await res.json();
-      if (res.ok && result.success) {
-        setPotentialIssuesData(result);
-      }
-    } catch {
-      // Non-critical
-    } finally {
-      setPotentialIssuesLoading(false);
-    }
-  };
+  // Potential issues are now fetched server-side in /api/analyze and
+  // streamed as a "potentialIssues" NDJSON line.
 
   const fetchChaseEmails = async (data: AnalysisResult, text: string) => {
     setChaseLoading(true);
@@ -493,7 +555,7 @@ export default function Home() {
     setReferences(null);
     setReagentProducts(null);
     setImprovedProtocol(null);
-    setReviewedText(null);
+    setActiveTab("analysis");
     setLiterature([]);
     setCommunityThreads([]);
     setProductInfo({});
@@ -503,7 +565,7 @@ export default function Home() {
   };
 
   const handleShare = async () => {
-    const content = reviewedText ?? improvedProtocol ?? protocolText;
+    const content = improvedProtocol ?? protocolText;
     const title = protocolMeta?.protocolTitle ?? "Lab Protocol";
     const file = new File([content], `${title}.txt`, { type: "text/plain" });
     try {
@@ -646,9 +708,49 @@ export default function Home() {
               <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
             </div>
             <h3 className="text-xl font-semibold text-slate-900 mb-2">Analysing Your Protocol</h3>
-            <p className="text-slate-500">
-              Our AI is reviewing your protocol for errors, optimizations, and improvements...
+            <p className="text-slate-500 mb-6">
+              {analysisStatus || "Our AI is reviewing your protocol for errors, optimizations, and improvements..."}
             </p>
+            <div className="flex flex-col items-start gap-2 text-left mx-auto max-w-xs">
+              {(() => {
+                const techniqueIdentified = analysisStatus !== "Identifying technique..." && analysisStatus !== null;
+                const researchDone = analysisStatus === "Analysing protocol with research context..." || !!protocolMeta;
+                const items = [
+                  { label: "Reading protocol", done: techniqueIdentified },
+                  { label: "Identifying steps", done: !!steps },
+                  { label: "Identifying technique", done: techniqueIdentified },
+                  { label: "Searching literature", done: researchDone },
+                  { label: "Reading community forums", done: researchDone },
+                  { label: "Finding issues (with citations)", done: !!issues },
+                  { label: "Suggesting optimizations", done: !!optimizations },
+                  { label: "Generating improved protocol", done: !!improvedProtocol },
+                ];
+                const doneCount = items.filter((i) => i.done).length;
+                return (
+                  <>
+                    <div className="flex items-center gap-4 mb-2">
+                      <p className="text-xs text-slate-400">{doneCount} / {items.length} tasks</p>
+                      {analysisStats.apiCalls > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.apiCalls} API call{analysisStats.apiCalls !== 1 ? "s" : ""}</p>
+                      )}
+                      {analysisStats.agents > 0 && (
+                        <p className="text-xs text-slate-400">{analysisStats.agents} agent{analysisStats.agents !== 1 ? "s" : ""}</p>
+                      )}
+                    </div>
+                    {items.map(({ label, done }) => (
+                      <div key={label} className="flex items-center gap-2.5 text-sm">
+                        {done ? (
+                          <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+                        ) : (
+                          <Loader2 className="w-4 h-4 text-slate-300 animate-spin flex-shrink-0" />
+                        )}
+                        <span className={done ? "text-slate-700" : "text-slate-400"}>{label}</span>
+                      </div>
+                    ))}
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
@@ -666,8 +768,27 @@ export default function Home() {
 
         {/* Results State — shown as soon as protocolMeta arrives */}
         {appState === "results" && (
+          <ProtocolProvider initialText={protocolText}>
           <ErrorBoundary>
           <div className="space-y-6">
+            {/* Streaming progress indicator */}
+            {(!steps || !issues || !optimizations || !improvedProtocol || !reagentProducts) && (() => {
+              const pending = [
+                !steps && "steps",
+                !issues && "issues",
+                !optimizations && "optimizations",
+                !improvedProtocol && "improved protocol",
+                !reagentProducts && "reagents",
+              ].filter(Boolean);
+              return (
+                <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5">
+                  <Loader2 className="w-4 h-4 text-blue-600 animate-spin flex-shrink-0" />
+                  <span className="text-sm text-blue-700">
+                    Generating {pending.join(", ")}...
+                  </span>
+                </div>
+              );
+            })()}
             {/* Summary Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -707,7 +828,7 @@ export default function Home() {
             </div>
 
             {/* Main Tabs */}
-            <Tabs defaultValue="analysis">
+            <Tabs defaultValue="analysis" value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="flex-wrap">
                 <TabsTrigger value="analysis">
                   <FileText className="w-4 h-4 mr-1.5" />
@@ -853,58 +974,11 @@ export default function Home() {
               {/* Review — Annotated Protocol + Export */}
               <TabsContent value="review">
                 {analysis ? (
-                  <div className="space-y-4">
-                    {/* Export bar */}
-                    {analysis.improvedProtocol && (
-                      <Card className="p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-medium text-slate-500 mr-2">Export protocol:</span>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={async () => {
-                              await copyToClipboard(reviewedText ?? analysis.improvedProtocol);
-                              setCopied(true);
-                              setTimeout(() => setCopied(false), 2000);
-                            }}
-                          >
-                            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copied ? "Copied" : "Copy"}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => exportToDocx(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            Word
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => exportToPdf(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
-                          >
-                            <FileDown className="w-3.5 h-3.5" />
-                            PDF
-                          </Button>
-                          {typeof navigator !== "undefined" && !!navigator.share && (
-                            <Button variant="secondary" size="sm" onClick={handleShare}>
-                              <Share2 className="w-3.5 h-3.5" />
-                              Share
-                            </Button>
-                          )}
-                        </div>
-                      </Card>
-                    )}
-
-                    <AnnotatedProtocol
-                      protocolText={protocolText}
-                      improvedText={analysis.improvedProtocol}
-                      issues={analysis.issues}
-                      optimizations={analysis.optimizations}
-                      onWorkingTextChange={setReviewedText}
-                    />
-                  </div>
+                  <ReviewTabContent
+                    analysis={analysis}
+                    protocolText={protocolText}
+                    onShare={handleShare}
+                  />
                 ) : (
                   <SectionSkeleton rows={4} />
                 )}
@@ -1193,8 +1267,13 @@ export default function Home() {
                 </div>
               </TabsContent>
             </Tabs>
+            <ProtocolPanel
+              protocolTitle={protocolMeta?.protocolTitle ?? "Protocol"}
+              activeTab={activeTab}
+            />
           </div>
           </ErrorBoundary>
+          </ProtocolProvider>
         )}
       </main>
 

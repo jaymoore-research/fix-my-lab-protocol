@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireAuth } from "@/lib/api-guard";
+import { searchPubMed, formatArticlesAsContext } from "@/lib/pubmed";
+import { searchCommunity, formatCommunityAsContext } from "@/lib/community";
 import type { DataFile } from "@/types/diagnosis";
 
 interface AnalyzeRequest {
@@ -11,13 +13,15 @@ interface AnalyzeRequest {
   comments?: string;
 }
 
-const SYSTEM_PROMPT = `You are an expert laboratory protocol analyst. Analyze the provided laboratory protocol and output results as NDJSON — exactly seven JSON objects, each on its own line, in this exact order. Output ONLY these seven lines. No text before, between, or after them. No code fences.
+const SYSTEM_PROMPT = `You are an expert laboratory protocol analyst. You have been given a protocol along with comprehensive research context: published literature, community discussions, and known common issues for this protocol type. Your job is to synthesize ALL of this into a precise, source-cited review.
+
+Output as NDJSON — exactly seven JSON objects, each on its own line, in this exact order. Output ONLY these seven lines. No text before, between, or after them. No code fences.
 
 Line 1 — protocol title and summary:
 {"type":"meta","protocolTitle":"<string>","summary":"<string>"}
 
-Line 2 — parsed steps (emit this early so the UI can show steps fast):
-{"type":"steps","data":[{"number":1,"description":"<str>","purpose":"<2-3 word label for WHY this step exists, e.g. Phase separation, RNA precipitation, Cell lysis, Wash>","duration":"<str|null>","temperature":"<str|null>","reagents":["<str>"]}]}
+Line 2 — parsed steps:
+{"type":"steps","data":[{"number":1,"description":"<str>","purpose":"<2-3 word label, e.g. Phase separation, RNA precipitation, Cell lysis>","duration":"<str|null>","temperature":"<str|null>","reagents":["<str>"]}]}
 
 Line 3 — identified issues:
 {"type":"issues","data":[{"severity":"critical|warning|info","step":<int|null>,"description":"<str>","suggestion":"<str>","excerpt":"<str|null>","replacement":"<str|null>"}]}
@@ -40,19 +44,155 @@ Field guidelines:
 - replacement: proposed replacement text. null if no specific text change.
 - improvedProtocol: complete ready-to-use Markdown with ## headings, numbered steps, **bold** for key values (temps, concentrations, times), tables where appropriate. Incorporates all fixes and optimizations.
 - reagentProducts: extract ALL reagents, chemicals, kits, and consumables mentioned that have a supplier and catalog number.
-- references: 3–5 key references. searchQuery should be a concise 3–6 word PubMed query using method name + key technique + first author surname if known (e.g. "Kishi SABER-FISH signal amplification 2019"). Avoid overly long queries — PubMed works best with short precise terms.
+- references: 3–5 key references. searchQuery should be a concise 3–6 word PubMed query.
 
-If experimental data or researcher notes are provided, reference specific observations from the data in your issues and optimizations.
+CRITICAL — Citation and conciseness rules:
+- Cite published literature using (Author et al., Year) format when your feedback is grounded in a specific paper. E.g. "Missing DNase step causes genomic contamination (Chomczynski & Sacchi, 1987)."
+- Cite community discussions using (r/subreddit) when referencing a community-reported pitfall.
+- Do NOT cite AI-generated common issues as sources — use them to inform your analysis but present findings as your own expert assessment.
+- description: 1-2 sentences max. State the problem, cite source if applicable.
+- suggestion: 1 sentence max. State the fix.
+- impact: ≤10 words.
+- No filler, no hedging, no "It is recommended that…", no "Consider…". Be direct and terse.
+- Flag deviations from manufacturer protocols or published best practices explicitly.
+- If experimental data or researcher notes are provided, reference specific observations.`;
 
-ABSOLUTE RULE — Brevity (violating this is a failure):
-- description: MAXIMUM 15 words. Fragment or short sentence. Example: "Missing TRIzol lysis/homogenization step before chloroform addition"
-- suggestion: MAXIMUM 15 words. Fragment or short sentence. Example: "Add Step 0: homogenize in 1 mL TRIzol, incubate 5 min RT"
-- impact: MAXIMUM 10 words.
-- NEVER explain background, rationale, or consequences. NEVER use full paragraphs.
-- BAD: "The initial lysis/homogenization step with TRIzol (or equivalent phenol-guanidinium reagent) is completely missing. Without this step, the protocol cannot be performed. Typically 1 mL TRIzol is added per 50-100 mg tissue..."
-- GOOD: "Missing TRIzol lysis step before chloroform addition"
-- BAD: "Add a complete Step 0: 'Homogenize tissue in 1 mL TRIzol reagent (or lyse cell pellet in 1 mL TRIzol by pipetting up and down) and incubate at RT for 5 minutes to ensure complete dissociation of nucleoprotein complexes.'"
-- GOOD: "Add Step 0: homogenize in 1 mL TRIzol, incubate 5 min RT"`;
+/* ── Pre-analysis enrichment ─────────────────────────────────── */
+
+/**
+ * Fast keyword extraction via Haiku — identifies the technique, kit,
+ * manufacturer, and key reagents so we can search PubMed and community.
+ */
+async function extractKeywords(
+  client: Anthropic,
+  protocolText: string,
+): Promise<{ technique: string; kit: string; manufacturer: string; queries: string[]; communityQuery: string }> {
+  const defaults = { technique: "", kit: "", manufacturer: "", queries: [], communityQuery: "" };
+  try {
+    const resp = await client.messages.create({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 400,
+      messages: [{
+        role: "user",
+        content: `Extract from this lab protocol. Return ONLY a JSON object, no other text.
+
+{"technique":"<main technique, e.g. RNA extraction, Western blot, qPCR>","kit":"<kit name if any, empty string if none>","manufacturer":"<manufacturer if any, empty string if none>","queries":["<3-5 word PubMed search 1>","<3-5 word PubMed search 2>","<3-5 word PubMed search 3>"],"communityQuery":"<short search query for Reddit/forums about common problems with this technique>"}
+
+Queries should find: (1) the canonical/original method paper, (2) best practices or troubleshooting for this technique, (3) common pitfalls or optimization.
+
+Protocol (first 2000 chars):
+${protocolText.slice(0, 2000)}`,
+      }],
+    });
+    const text = resp.content[0].type === "text" ? resp.content[0].text : "";
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) return { ...defaults, ...JSON.parse(jsonMatch[0]) };
+  } catch { /* non-critical */ }
+  return defaults;
+}
+
+/**
+ * Fetch literature context: runs PubMed searches in parallel and
+ * returns a formatted context block for the main analysis prompt.
+ */
+async function fetchLiteratureContext(queries: string[]): Promise<string> {
+  if (queries.length === 0) return "";
+  const results = await Promise.all(
+    queries.map((q) => searchPubMed(q, 3))
+  );
+  const seen = new Set<string>();
+  const unique = results.flat().filter((a) => {
+    if (seen.has(a.pmid)) return false;
+    seen.add(a.pmid);
+    return true;
+  });
+  return formatArticlesAsContext(unique.slice(0, 8));
+}
+
+/**
+ * Fetch community context: searches Reddit lab subreddits for
+ * relevant discussions about this technique.
+ */
+async function fetchCommunityContext(query: string): Promise<string> {
+  if (!query) return "";
+  const threads = await searchCommunity(query, 5);
+  return formatCommunityAsContext(threads);
+}
+
+/**
+ * Research common issues for this protocol type via Sonnet.
+ * Returns both formatted context for the main prompt and structured data
+ * for the Potential Issues UI tab.
+ */
+async function researchCommonIssues(
+  client: Anthropic,
+  protocolText: string,
+  technique: string,
+  kit: string,
+): Promise<{ context: string; structured: Record<string, unknown> | null }> {
+  const empty = { context: "", structured: null };
+  if (!technique) return empty;
+  try {
+    const resp = await client.messages.create({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 6000,
+      system: `You are a senior lab researcher and troubleshooting expert. Given a protocol, generate commonly encountered issues drawn from troubleshooting guides, forums, and literature.
+
+Return ONLY valid JSON:
+{
+  "protocolType": "short name (e.g. 'Western Blot', 'qPCR')",
+  "stages": [
+    {
+      "stage": "Stage name",
+      "issues": [
+        {
+          "id": "unique-id",
+          "title": "Short title (<60 chars)",
+          "description": "2-3 sentence description",
+          "causes": ["cause1", "cause2"],
+          "solutions": ["fix1", "fix2"],
+          "severity": "high|medium|low",
+          "searchQuery": "search query for forums"
+        }
+      ]
+    }
+  ],
+  "communitySearchQueries": ["query1", "query2"]
+}
+
+Generate 2-4 stages with 2-4 issues each. Keep everything short — one sentence max per field.`,
+      messages: [{
+        role: "user",
+        content: `Protocol technique: ${technique}${kit ? ` (Kit: ${kit})` : ""}
+
+Protocol text (first 2500 chars):
+${protocolText.slice(0, 2500)}
+
+Generate common issues researchers encounter with this type of protocol.`,
+      }],
+    });
+    const text = resp.content[0].type === "text" ? resp.content[0].text : "";
+    let jsonText = text.trim();
+    if (jsonText.startsWith("```")) {
+      jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
+    }
+    const parsed = JSON.parse(jsonText);
+
+    // Format as context block for the main prompt (no citation keys — these are AI-generated, not real sources)
+    const contextLines: string[] = [];
+    for (const stage of parsed.stages ?? []) {
+      for (const issue of stage.issues ?? []) {
+        contextLines.push(`- ${issue.title} (${issue.severity}): ${issue.description}`);
+      }
+    }
+    return {
+      context: contextLines.join("\n"),
+      structured: parsed,
+    };
+  } catch {
+    return empty;
+  }
+}
 
 function getUserContent(
   text: string,
@@ -187,29 +327,76 @@ export async function POST(request: NextRequest) {
 
   const client = new Anthropic({ apiKey });
 
-  const stream = client.messages.stream({
-    model: "claude-opus-4-6",
-    max_tokens: 8192,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: getUserContent(text, mode, skillText, dataFiles, comments) }],
-  });
-
   const encoder = new TextEncoder();
   const readable = new ReadableStream({
     async start(controller) {
       try {
+        // ── Phase 1: Extract keywords (fast Haiku call) ─────────────
+        let apiCalls = 0;
+        let agents = 0;
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Identifying technique...", apiCalls: ++apiCalls, agents }) + "\n"));
+
+        const keywords = await extractKeywords(client, text);
+
+        // ── Phase 2: Research everything in parallel ─────────────────
+        agents += 3;
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Researching literature, community & common issues...", apiCalls, agents }) + "\n"));
+
+        const [literatureContext, communityContext, commonIssues] = await Promise.all([
+          fetchLiteratureContext(keywords.queries),
+          fetchCommunityContext(keywords.communityQuery || keywords.technique),
+          researchCommonIssues(client, text, keywords.technique, keywords.kit),
+        ]);
+        apiCalls += 1; // researchCommonIssues makes an API call
+
+        // Stream potential issues data to client for the Potential Issues tab
+        if (commonIssues.structured) {
+          controller.enqueue(encoder.encode(
+            JSON.stringify({ type: "potentialIssues", data: commonIssues.structured }) + "\n"
+          ));
+        }
+
+        // ── Phase 3: Build fully-enriched system prompt ──────────────
+        let enrichedSystem = SYSTEM_PROMPT;
+
+        if (literatureContext) {
+          enrichedSystem += `\n\n## Reference Literature (from PubMed)\nCite these using (Author et al., Year) format when your feedback relates to their findings.\n\n${literatureContext}`;
+        }
+
+        if (communityContext) {
+          enrichedSystem += `\n\n## Community Discussions (from lab forums)\nCite as (r/subreddit) when referencing a community-reported pitfall.\n\n${communityContext}`;
+        }
+
+        if (commonIssues.context) {
+          enrichedSystem += `\n\n## Known Common Issues for This Protocol Type\nUse these to inform your analysis. Do NOT cite these as sources — present insights as your own expert assessment.\n\n${commonIssues.context}`;
+        }
+
+        if (keywords.kit || keywords.manufacturer) {
+          const parts = [keywords.kit, keywords.manufacturer].filter(Boolean);
+          enrichedSystem += `\n\n## Identified Kit/Manufacturer\n${parts.join(" by ")}. Compare against the standard manufacturer protocol. Flag deviations.`;
+        }
+
+        // ── Phase 4: Main analysis with full research context ────────
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Analysing protocol with research context...", apiCalls: ++apiCalls, agents }) + "\n"));
+
+        const stream = client.messages.stream({
+          model: "claude-opus-4-6",
+          max_tokens: 8192,
+          system: enrichedSystem,
+          messages: [{ role: "user", content: getUserContent(text, mode, skillText, dataFiles, comments) }],
+        });
+
         let buffer = "";
         stream.on("text", (chunk) => {
           buffer += chunk;
           const lines = buffer.split("\n");
-          buffer = lines.pop()!; // keep incomplete line in buffer
+          buffer = lines.pop()!;
           for (const line of lines) {
             const trimmed = line.trim();
             if (trimmed) controller.enqueue(encoder.encode(trimmed + "\n"));
           }
         });
         await stream.finalMessage();
-        // Flush any remaining content
         if (buffer.trim()) {
           controller.enqueue(encoder.encode(buffer.trim() + "\n"));
         }

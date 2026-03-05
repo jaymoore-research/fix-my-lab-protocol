@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Loader2, ExternalLink, ChevronDown, ChevronUp, BookOpen, AlertTriangle } from "lucide-react";
+import { Loader2, ExternalLink, ChevronDown, ChevronUp, BookOpen, AlertTriangle, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { useProtocolContext } from "@/context/ProtocolContext";
 import type { ProtocolReference } from "@/types/analysis";
 import type { FetchedReference } from "@/app/api/fetch-reference/route";
 
@@ -39,6 +40,7 @@ export function AiReferenceCard({ ref_, index }: AiReferenceCardProps) {
   const [error, setError] = useState<string | null>(null);
   const [abstractExpanded, setAbstractExpanded] = useState(false);
   const hasFetched = useRef(false);
+  const { addNote } = useProtocolContext();
 
   useEffect(() => {
     if (hasFetched.current) return;
@@ -196,6 +198,16 @@ export function AiReferenceCard({ ref_, index }: AiReferenceCardProps) {
               <ExternalLink className="w-3 h-3" />
             </a>
           )}
+          <button
+            onClick={() => {
+              const citation = `${authorLine} "${fetched.paperTitle}" ${fetched.journal} (${fetched.pubDate}). PMID: ${fetched.pmid}`;
+              addNote("literature", citation);
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors"
+          >
+            <Plus className="w-3 h-3" />
+            Add reference
+          </button>
         </div>
       </div>
     </Card>
