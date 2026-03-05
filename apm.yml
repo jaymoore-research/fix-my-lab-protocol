@@ -6,5 +6,9 @@ dependencies:
   apm:
   - anthropics/skills
   - anthropics/skills/skills/algorithmic-art
+  - anthropics/life-sciences
+  - anthropics/skills/skills/xlsx
+  - anthropics/skills/skills/pdf
+  - anthropics/skills/skills/docx
   mcp: []
 scripts: {}

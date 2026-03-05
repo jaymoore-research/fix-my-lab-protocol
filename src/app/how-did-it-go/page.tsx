@@ -36,6 +36,16 @@ import type {
   PossibleSolution,
   DiagnosisResult,
 } from "@/types/diagnosis";
+import {
+  TEST_DIAGNOSIS_PROTOCOL_TEXT,
+  TEST_DIAGNOSIS_EXPERIMENT_SUMMARY,
+  TEST_DIAGNOSIS_DATA_FILES,
+  TEST_DIAGNOSIS_DATA_INTERPRETATIONS,
+  TEST_DIAGNOSIS_PROBLEMS,
+  TEST_DIAGNOSIS_SOLUTIONS,
+  TEST_DIAGNOSIS_UPDATED_PROTOCOL,
+  TEST_DIAGNOSIS_FOLLOW_UP_QUESTIONS,
+} from "@/lib/test-diagnosis";
 
 type PageState = "input" | "uploading" | "diagnosing" | "results" | "error";
 
@@ -201,8 +211,10 @@ export default function HowDidItGo() {
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
       "application/vnd.ms-excel": [".xls"],
       "application/pdf": [".pdf"],
-      "image/*": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif"],
-      "text/plain": [".txt"],
+      "image/*": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".tif", ".tiff", ".bmp", ".svg"],
+      "text/plain": [".txt", ".tsv", ".log", ".dx", ".jdx", ".fasta", ".fastq", ".fcs"],
+      "application/xml": [".xml", ".fsa"],
+      "application/octet-stream": [".ab1", ".scf", ".srf", ".cel", ".bam", ".sam", ".vcf", ".bed", ".gff"],
     },
     maxSize: 20 * 1024 * 1024,
   });
@@ -403,6 +415,31 @@ export default function HowDidItGo() {
                 Share your protocol, data, and what happened. I&apos;ll help figure out
                 what went wrong and how to fix it.
               </p>
+              <div className="pt-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setProtocolText(TEST_DIAGNOSIS_PROTOCOL_TEXT);
+                    setProtocolFileName("Arifs_RNAextraction_protocol.docx");
+                    setExperimentSummary(TEST_DIAGNOSIS_EXPERIMENT_SUMMARY);
+                    setDataFiles(TEST_DIAGNOSIS_DATA_FILES);
+                    setDataFileNames(TEST_DIAGNOSIS_DATA_FILES.map((f) => f.name));
+                    setDataInterpretations(TEST_DIAGNOSIS_DATA_INTERPRETATIONS);
+                    setDiagnosedProblems(TEST_DIAGNOSIS_PROBLEMS);
+                    setPossibleSolutions(TEST_DIAGNOSIS_SOLUTIONS);
+                    setUpdatedProtocol(TEST_DIAGNOSIS_UPDATED_PROTOCOL);
+                    setFollowUpQuestions(TEST_DIAGNOSIS_FOLLOW_UP_QUESTIONS);
+                    setPageState("results");
+                  }}
+                >
+                  <Beaker className="w-3.5 h-3.5" />
+                  Test: RNA Extraction NanoDrop
+                </Button>
+              </div>
             </div>
 
             {/* Step 1: Protocol */}
@@ -503,10 +540,10 @@ export default function HowDidItGo() {
                     <div className="flex flex-col items-center gap-2">
                       <ImagePlus className="w-8 h-8 text-slate-400" />
                       <p className="text-sm font-medium text-slate-700">
-                        Drop data files — gel photos, spreadsheets, qPCR results, plate reader output
+                        Drop data files — gel photos, qPCR exports, plate reader output, spectra, sequencing traces
                       </p>
                       <p className="text-xs text-slate-500">
-                        CSV, Excel, PDF, images (JPEG, PNG) — multiple files OK
+                        CSV, Excel, PDF, images, JCAMP-DX, FASTA/FASTQ, AB1 — multiple files OK
                       </p>
                     </div>
                   )}

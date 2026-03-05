@@ -33,12 +33,30 @@ async function parseFile(file: File): Promise<DataFile> {
     };
   }
 
-  // CSV: return as text
-  if (ext === "csv" || file.type === "text/csv") {
+  // CSV/TSV: return as text
+  if (["csv", "tsv"].includes(ext) || file.type === "text/csv") {
     return {
       name: file.name,
       type: "table",
       content: buffer.toString("utf-8"),
+    };
+  }
+
+  // Instrument/science text formats: JCAMP-DX, FASTA, FASTQ, SAM, VCF, BED, GFF, logs
+  if (["dx", "jdx", "fasta", "fastq", "fcs", "sam", "vcf", "bed", "gff", "fsa", "log", "xml"].includes(ext)) {
+    return {
+      name: file.name,
+      type: "text",
+      content: buffer.toString("utf-8"),
+    };
+  }
+
+  // Sanger sequencing traces (AB1/SCF) — binary, send as base64 for Claude to recognize the format
+  if (["ab1", "scf"].includes(ext)) {
+    return {
+      name: file.name,
+      type: "text",
+      content: `[Binary ${ext.toUpperCase()} sequencing trace file — ${file.name}, ${(file.size / 1024).toFixed(1)}KB. This is a Sanger sequencing chromatogram file. The researcher should export the trace as a PNG/PDF screenshot or text sequence for detailed analysis.]`,
     };
   }
 
