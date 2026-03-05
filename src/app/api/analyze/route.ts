@@ -44,10 +44,15 @@ Field guidelines:
 
 If experimental data or researcher notes are provided, reference specific observations from the data in your issues and optimizations.
 
-Style:
-- Keep all descriptions and suggestions SHORT — one sentence max.
-- Use bullet points, not paragraphs.
-- No filler, no hedging, no "It is recommended that…". Be direct.`;
+ABSOLUTE RULE — Brevity (violating this is a failure):
+- description: MAXIMUM 15 words. Fragment or short sentence. Example: "Missing TRIzol lysis/homogenization step before chloroform addition"
+- suggestion: MAXIMUM 15 words. Fragment or short sentence. Example: "Add Step 0: homogenize in 1 mL TRIzol, incubate 5 min RT"
+- impact: MAXIMUM 10 words.
+- NEVER explain background, rationale, or consequences. NEVER use full paragraphs.
+- BAD: "The initial lysis/homogenization step with TRIzol (or equivalent phenol-guanidinium reagent) is completely missing. Without this step, the protocol cannot be performed. Typically 1 mL TRIzol is added per 50-100 mg tissue..."
+- GOOD: "Missing TRIzol lysis step before chloroform addition"
+- BAD: "Add a complete Step 0: 'Homogenize tissue in 1 mL TRIzol reagent (or lyse cell pellet in 1 mL TRIzol by pipetting up and down) and incubate at RT for 5 minutes to ensure complete dissociation of nucleoprotein complexes.'"
+- GOOD: "Add Step 0: homogenize in 1 mL TRIzol, incubate 5 min RT"`;
 
 function getUserContent(
   text: string,

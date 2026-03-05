@@ -16,14 +16,24 @@ function VerifyContent() {
       return;
     }
 
-    signIn("magic-link", { token, redirect: false }).then((result) => {
+    // First attempt may fail if the browser has no CSRF cookie yet (fresh tab from email client).
+    // Warm up the session by fetching CSRF, then sign in. Retry once on failure.
+    const attemptSignIn = async (retriesLeft: number): Promise<void> => {
+      // Ensure CSRF cookie is set before calling signIn
+      await fetch("/api/auth/csrf");
+      const result = await signIn("magic-link", { token, redirect: false });
       if (result?.ok) {
         setStatus("success");
         window.location.href = "/";
+      } else if (retriesLeft > 0) {
+        await new Promise((r) => setTimeout(r, 500));
+        return attemptSignIn(retriesLeft - 1);
       } else {
         setStatus("error");
       }
-    });
+    };
+
+    attemptSignIn(1);
   }, [searchParams]);
 
   return (

@@ -7,11 +7,9 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  MessageSquare,
   Globe,
   Lightbulb,
   CheckCircle2,
-  ThumbsUp,
   Search,
   TriangleAlert,
 } from "lucide-react";
@@ -19,7 +17,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { AnalysisResult } from "@/types/analysis";
 import type { PotentialIssuesResult, KnownIssue } from "@/app/api/potential-issues/route";
-import type { CommunityThread } from "@/app/api/search-community/route";
 
 interface PotentialIssuesProps {
   analysis: AnalysisResult;
@@ -111,7 +108,7 @@ function IssueCard({ issue }: { issue: KnownIssue }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:text-orange-700 hover:underline"
             >
-              <MessageSquare className="w-3 h-3" />
+              <Search className="w-3 h-3" />
               Search Reddit
             </a>
             <span className="text-slate-300">·</span>
@@ -141,45 +138,6 @@ function IssueCard({ issue }: { issue: KnownIssue }) {
   );
 }
 
-function RedditCard({ thread }: { thread: CommunityThread }) {
-  const age = Math.round((Date.now() / 1000 - thread.createdUtc) / (3600 * 24));
-  const ageLabel = age < 30 ? `${age}d ago` : age < 365 ? `${Math.round(age / 30)}mo ago` : `${Math.round(age / 365)}y ago`;
-
-  return (
-    <a
-      href={thread.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="block rounded-lg border bg-white shadow-sm hover:shadow-md transition-shadow p-3 group"
-    >
-      <div className="flex items-start gap-2">
-        <div className="w-6 h-6 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-          <MessageSquare className="w-3 h-3 text-orange-500" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug">
-            {thread.title}
-          </p>
-          {thread.snippet && (
-            <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">{thread.snippet}</p>
-          )}
-          <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-400">
-            <span className="text-orange-500 font-medium">r/{thread.subreddit}</span>
-            <span className="flex items-center gap-1">
-              <ThumbsUp className="w-3 h-3" /> {thread.score}
-            </span>
-            <span className="flex items-center gap-1">
-              <MessageSquare className="w-3 h-3" /> {thread.numComments}
-            </span>
-            <span>{ageLabel}</span>
-            <ExternalLink className="w-3 h-3 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-          </div>
-        </div>
-      </div>
-    </a>
-  );
-}
-
 function SkeletonCard() {
   return (
     <div className="rounded-lg border bg-white shadow-sm p-4 animate-pulse">
@@ -197,9 +155,7 @@ function SkeletonCard() {
 
 export function PotentialIssues({ analysis, protocolText, prefetchedData, prefetchedLoading }: PotentialIssuesProps) {
   const [issuesData, setIssuesData] = useState<PotentialIssuesResult | null>(prefetchedData ?? null);
-  const [threads, setThreads] = useState<CommunityThread[]>([]);
   const [issuesLoading, setIssuesLoading] = useState(prefetchedLoading ?? !prefetchedData);
-  const [threadsLoading, setThreadsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasFetched = useRef(!!prefetchedData);
 
@@ -217,22 +173,6 @@ export function PotentialIssues({ analysis, protocolText, prefetchedData, prefet
       setIssuesLoading(prefetchedLoading);
     }
   }, [prefetchedLoading]);
-
-  // Fetch Reddit threads when issues data arrives
-  useEffect(() => {
-    if (!issuesData?.communitySearchQueries?.length) return;
-    setThreadsLoading(true);
-    const query = issuesData.communitySearchQueries.slice(0, 2).join(" OR ");
-    fetch("/api/search-community", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, maxResults: 6 }),
-    })
-      .then((res) => res.json())
-      .then((data) => { if (data.success) setThreads(data.threads ?? []); })
-      .catch((err) => { console.error("Reddit fetch failed:", err); })
-      .finally(() => setThreadsLoading(false));
-  }, [issuesData]);
 
   // Fallback: fetch if no prefetched data provided
   useEffect(() => {
@@ -334,49 +274,6 @@ export function PotentialIssues({ analysis, protocolText, prefetchedData, prefet
         ))}
       </div>
 
-      {/* Community discussions */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-orange-500" />
-          <h4 className="text-sm font-semibold text-slate-700">Community discussions</h4>
-          <span className="text-xs text-slate-400">from Reddit lab communities</span>
-          {threadsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 ml-1" />}
-        </div>
-
-        {/* Search query chips */}
-        {issuesData.communitySearchQueries.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {issuesData.communitySearchQueries.map((q, i) => (
-              <a
-                key={i}
-                href={`https://www.reddit.com/search/?q=${encodeURIComponent(q)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white text-xs text-slate-600 hover:border-orange-300 hover:text-orange-600 transition-colors"
-              >
-                <Search className="w-3 h-3" />
-                {q}
-              </a>
-            ))}
-          </div>
-        )}
-
-        {threadsLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
-          </div>
-        ) : threads.length === 0 ? (
-          <Card className="py-6 text-center">
-            <p className="text-sm text-slate-500">No community threads found. Try the search links above.</p>
-          </Card>
-        ) : (
-          <div className="grid sm:grid-cols-2 gap-2">
-            {threads.map((thread) => (
-              <RedditCard key={thread.id} thread={thread} />
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }
