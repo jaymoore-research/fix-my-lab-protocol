@@ -7,7 +7,7 @@ import {
   Loader2,
   Beaker,
   Sparkles,
-  ClipboardPaste,
+
   Camera,
   ChevronDown,
   ChevronRight,
@@ -137,10 +137,6 @@ export function InputView({
 
       {/* Text Input */}
       <Card>
-        <div className="flex items-center gap-2 mb-3">
-          <ClipboardPaste className="w-4 h-4 text-slate-500" />
-          <label className="text-sm font-medium text-slate-700">Protocol Text</label>
-        </div>
         <textarea
           value={protocolText}
           onChange={(e) => setProtocolText(e.target.value)}
