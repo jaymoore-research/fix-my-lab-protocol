@@ -546,7 +546,15 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Link href="/how-did-it-go">
+            <Link
+              href="/how-did-it-go"
+              onClick={() => {
+                if (protocolText) {
+                  sessionStorage.setItem("fmp:protocolText", protocolText);
+                  if (fileName) sessionStorage.setItem("fmp:protocolFileName", fileName);
+                }
+              }}
+            >
               <Button variant="secondary" size="sm">
                 <Stethoscope className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">How Did It Go?</span>
@@ -554,12 +562,6 @@ export default function Home() {
             </Link>
             {appState === "results" && (
               <>
-                {typeof navigator !== "undefined" && !!navigator.share && (
-                  <Button variant="secondary" size="sm" onClick={handleShare}>
-                    <Share2 className="w-3.5 h-3.5" />
-                    Share
-                  </Button>
-                )}
                 <Button variant="secondary" size="sm" onClick={reset}>
                   New Analysis
                 </Button>
@@ -867,7 +869,17 @@ export default function Home() {
                 {analysis === null || improvedProtocol === null ? (
                   <SectionSkeleton rows={6} />
                 ) : (
-                  <ImprovedProtocol analysis={analysis} originalText={protocolText} />
+                  <>
+                    <ImprovedProtocol analysis={analysis} originalText={protocolText} />
+                    {typeof navigator !== "undefined" && !!navigator.share && (
+                      <div className="flex justify-end mt-4">
+                        <Button variant="secondary" size="sm" onClick={handleShare}>
+                          <Share2 className="w-3.5 h-3.5" />
+                          Share
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
               </TabsContent>
 
