@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import {
   Upload,
@@ -9,13 +9,22 @@ import {
   Sparkles,
   ClipboardPaste,
   Camera,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  X,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
+const SKILL_CHAR_LIMIT = 5000;
+
 interface InputViewProps {
   protocolText: string;
   setProtocolText: (text: string) => void;
+  skillText: string;
+  setSkillText: (text: string) => void;
   uploading: boolean;
   fileName: string | null;
   onFileDrop: (files: File[]) => void;
@@ -26,12 +35,15 @@ interface InputViewProps {
 export function InputView({
   protocolText,
   setProtocolText,
+  skillText,
+  setSkillText,
   uploading,
   fileName,
   onFileDrop,
   onAnalyze,
   onLoadExample,
 }: InputViewProps) {
+  const [skillOpen, setSkillOpen] = useState(false);
   const onDrop = useCallback(
     (acceptedFiles: File[]) => onFileDrop(acceptedFiles),
     [onFileDrop]
@@ -137,6 +149,14 @@ export function InputView({
         />
       </Card>
 
+      {/* Add Skill (collapsible) */}
+      <SkillSection
+        skillText={skillText}
+        setSkillText={setSkillText}
+        open={skillOpen || !!skillText}
+        onToggle={() => setSkillOpen((v) => !v)}
+      />
+
       {/* Analyze Button */}
       <div className="flex justify-center">
         <Button
@@ -148,6 +168,114 @@ export function InputView({
           Analyse Protocol
         </Button>
       </div>
+    </div>
+  );
+}
+
+function SkillSection({
+  skillText,
+  setSkillText,
+  open,
+  onToggle,
+}: {
+  skillText: string;
+  setSkillText: (t: string) => void;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const onSkillFileDrop = useCallback(
+    (acceptedFiles: File[]) => {
+      const file = acceptedFiles[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = (reader.result as string).slice(0, SKILL_CHAR_LIMIT);
+        setSkillText(text);
+      };
+      reader.readAsText(file);
+    },
+    [setSkillText]
+  );
+
+  const skillDropzone = useDropzone({
+    onDrop: onSkillFileDrop,
+    accept: { "text/plain": [".txt"], "text/markdown": [".md"] },
+    maxFiles: 1,
+    maxSize: 100 * 1024,
+    noClick: false,
+    noDrag: false,
+  });
+
+  return (
+    <div className="border border-slate-200 rounded-lg overflow-hidden">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+      >
+        {open ? (
+          <ChevronDown className="w-3.5 h-3.5" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5" />
+        )}
+        <Wand2 className="w-3.5 h-3.5" />
+        Add Skill
+        {skillText && (
+          <span className="ml-auto text-xs text-slate-400">
+            {skillText.length.toLocaleString()} / {SKILL_CHAR_LIMIT.toLocaleString()} chars
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4 space-y-3 border-t border-slate-100">
+          <p className="text-xs text-slate-500 pt-3">
+            Paste or drop a skill file (.md / .txt) with domain-specific interpretation instructions — e.g. &quot;RNA QC interpretation&quot; or &quot;Western blot troubleshooting&quot;.
+          </p>
+
+          {/* Skill file drop */}
+          <div
+            {...skillDropzone.getRootProps()}
+            className={`border border-dashed rounded-lg px-4 py-3 text-center cursor-pointer transition-colors text-xs ${
+              skillDropzone.isDragActive
+                ? "border-blue-400 bg-blue-50"
+                : "border-slate-300 hover:border-blue-300 hover:bg-slate-50"
+            }`}
+          >
+            <input {...skillDropzone.getInputProps()} />
+            <div className="flex items-center justify-center gap-1.5 text-slate-500">
+              <FileText className="w-3.5 h-3.5" />
+              Drop .md or .txt skill file
+            </div>
+          </div>
+
+          {/* Skill text area */}
+          <textarea
+            value={skillText}
+            onChange={(e) =>
+              setSkillText(e.target.value.slice(0, SKILL_CHAR_LIMIT))
+            }
+            placeholder="Or paste skill instructions here..."
+            className="w-full h-28 p-3 rounded-lg border border-slate-200 text-xs font-mono text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-y"
+          />
+
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-400">
+              {skillText.length.toLocaleString()} / {SKILL_CHAR_LIMIT.toLocaleString()}
+            </span>
+            {skillText && (
+              <button
+                type="button"
+                onClick={() => setSkillText("")}
+                className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors"
+              >
+                <X className="w-3 h-3" />
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

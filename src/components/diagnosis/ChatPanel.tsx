@@ -12,6 +12,7 @@ interface ChatPanelProps {
   experimentSummary: string;
   diagnosisSummary: string;
   initialQuestions: string[];
+  skillText?: string;
 }
 
 export function ChatPanel({
@@ -19,6 +20,7 @@ export function ChatPanel({
   experimentSummary,
   diagnosisSummary,
   initialQuestions,
+  skillText,
 }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -92,6 +94,7 @@ export function ChatPanel({
           experimentSummary,
           diagnosisSummary,
           messages: newMessages,
+          skillText: skillText || undefined,
         }),
       });
 

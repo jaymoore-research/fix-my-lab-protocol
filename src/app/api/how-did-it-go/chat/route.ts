@@ -8,6 +8,7 @@ interface ChatRequest {
   experimentSummary: string;
   diagnosisSummary: string;
   messages: ChatMessage[];
+  skillText?: string;
 }
 
 const SYSTEM_PROMPT = `You are a senior lab researcher debugging a colleague's failed experiment. You have their full protocol, data, and your initial diagnosis.
@@ -40,19 +41,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { protocolText, experimentSummary, diagnosisSummary, messages } = body;
+  const { protocolText, experimentSummary, diagnosisSummary, messages, skillText } = body;
 
   if (!messages?.length) {
     return NextResponse.json({ error: "Messages required" }, { status: 400 });
   }
 
   // Build context as a system message addition
+  const skillBlock = skillText
+    ? `\n\nUser-Provided Interpretation Skill:\n${skillText.slice(0, 5000)}`
+    : "";
   const contextBlock = `## Context — Protocol & Experiment
 Protocol: ${protocolText?.slice(0, 3000) || "Not provided"}
 
 Experiment Summary: ${experimentSummary?.slice(0, 2000) || "Not provided"}
 
-Your Initial Diagnosis: ${diagnosisSummary?.slice(0, 3000) || "Not yet generated"}`;
+Your Initial Diagnosis: ${diagnosisSummary?.slice(0, 3000) || "Not yet generated"}${skillBlock}`;
 
   // Convert chat messages to Anthropic format, supporting images
   const anthropicMessages: Anthropic.MessageParam[] = messages.map((msg) => {

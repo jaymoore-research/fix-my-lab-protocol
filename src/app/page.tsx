@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
   FileText,
@@ -23,6 +24,7 @@ import {
   FlaskConical,
   LogOut,
   Stethoscope,
+  ScrollText,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,7 @@ import type {
   ProtocolReference,
   ReagentProduct,
 } from "@/types/analysis";
+import type { AnalysisReportData } from "@/types/report";
 import type { CommunityThread } from "@/app/api/search-community/route";
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
@@ -95,11 +98,13 @@ function getHighlightTerms(analysis: AnalysisResult): string[] {
 
 
 export default function Home() {
+  const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const [appState, setAppState] = useState<AppState>("input");
   const [betaBannerVisible, setBetaBannerVisible] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [protocolText, setProtocolText] = useState("");
+  const [skillText, setSkillText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   // Per-section streaming state — null = still loading, value = ready to render
   const [protocolMeta, setProtocolMeta] = useState<{
@@ -227,7 +232,7 @@ export default function Home() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, skillText: skillText || undefined }),
       });
 
       if (!res.ok) {
@@ -453,6 +458,7 @@ export default function Home() {
   const reset = () => {
     setAppState("input");
     setProtocolText("");
+    setSkillText("");
     setFileName(null);
     setProtocolMeta(null);
     setSteps(null);
@@ -555,6 +561,7 @@ export default function Home() {
                 if (protocolText) {
                   sessionStorage.setItem("fmp:protocolText", protocolText);
                   if (fileName) sessionStorage.setItem("fmp:protocolFileName", fileName);
+                  if (skillText) sessionStorage.setItem("fmp:skillText", skillText);
                 }
               }}
             >
@@ -565,6 +572,31 @@ export default function Home() {
             </Link>
             {appState === "results" && (
               <>
+                {analysis && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const reportData: AnalysisReportData = {
+                        source: "analysis",
+                        protocolTitle: analysis.protocolTitle,
+                        summary: analysis.summary,
+                        steps: analysis.steps,
+                        issues: analysis.issues,
+                        optimizations: analysis.optimizations,
+                        improvedProtocol: analysis.improvedProtocol,
+                        references: analysis.references,
+                        reagentProducts: analysis.reagentProducts ?? [],
+                      };
+                      sessionStorage.removeItem("fmp:reportMarkdown");
+                      sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
+                      router.push("/report");
+                    }}
+                  >
+                    <ScrollText className="w-3.5 h-3.5" />
+                    Full Report
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={reset}>
                   New Analysis
                 </Button>
@@ -585,6 +617,8 @@ export default function Home() {
           <InputView
             protocolText={protocolText}
             setProtocolText={setProtocolText}
+            skillText={skillText}
+            setSkillText={setSkillText}
             uploading={appState === "uploading"}
             fileName={fileName}
             onFileDrop={onDrop}
@@ -1126,14 +1160,6 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-slate-200 mt-16 py-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 text-sm text-slate-400">
-          <a
-            href="https://buymeacoffee.com/jaydata"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FFDD00] text-slate-900 font-medium rounded-lg hover:bg-[#FFDD00]/90 transition-colors text-sm"
-          >
-            <span>☕</span> Buy me a coffee
-          </a>
           <div>
             Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
             <a

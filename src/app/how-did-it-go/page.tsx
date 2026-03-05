@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useDropzone } from "react-dropzone";
 import {
@@ -19,16 +20,26 @@ import {
   ClipboardPaste,
   Camera,
   Microscope,
+  Download,
+  ChevronDown,
+  ChevronRight,
+  Wand2,
+  Mail,
+  Copy,
+  Check,
+  ScrollText,
 } from "lucide-react";
 import Link from "next/link";
+import { exportDiagnosisReport } from "@/lib/export";
+import type { DiagnosisReportData } from "@/types/report";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ChatPanel } from "@/components/diagnosis/ChatPanel";
+import ImprovedProtocol from "@/components/ImprovedProtocol";
+import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
 import { HeroCanvas } from "@/components/HeroCanvas";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type {
   DataFile,
   DataInterpretation,
@@ -36,6 +47,7 @@ import type {
   PossibleSolution,
   DiagnosisResult,
 } from "@/types/diagnosis";
+import type { ProtocolIssue, ProtocolOptimization } from "@/types/analysis";
 import {
   TEST_DIAGNOSIS_PROTOCOL_TEXT,
   TEST_DIAGNOSIS_EXPERIMENT_SUMMARY,
@@ -69,12 +81,15 @@ function SignInGate() {
 }
 
 export default function HowDidItGo() {
+  const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const [pageState, setPageState] = useState<PageState>("input");
 
   // Input state
   const [protocolText, setProtocolText] = useState("");
   const [protocolFileName, setProtocolFileName] = useState<string | null>(null);
+  const [skillText, setSkillText] = useState("");
+  const [skillOpen, setSkillOpen] = useState(false);
   const [experimentSummary, setExperimentSummary] = useState("");
   const [dataFiles, setDataFiles] = useState<DataFile[]>([]);
   const [dataFileNames, setDataFileNames] = useState<string[]>([]);
@@ -96,8 +111,11 @@ export default function HowDidItGo() {
       setProtocolText(saved);
       const name = sessionStorage.getItem("fmp:protocolFileName");
       if (name) setProtocolFileName(name);
+      const skill = sessionStorage.getItem("fmp:skillText");
+      if (skill) { setSkillText(skill); setSkillOpen(true); }
       sessionStorage.removeItem("fmp:protocolText");
       sessionStorage.removeItem("fmp:protocolFileName");
+      sessionStorage.removeItem("fmp:skillText");
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,6 +128,25 @@ export default function HowDidItGo() {
       (s) => `Solutions for "${s.problem}": ${s.solutions.join("; ")}`
     ),
   ].join("\n");
+
+  // Map diagnosis results to AnnotatedProtocol-compatible types
+  const mappedIssues: ProtocolIssue[] = useMemo(() =>
+    (diagnosedProblems || []).map((p) => ({
+      severity: p.severity === "high" ? "critical" as const : p.severity === "medium" ? "warning" as const : "info" as const,
+      step: p.relatedProtocolStep ?? undefined,
+      description: `${p.title}: ${p.evidence}`,
+      suggestion: p.likelyCause,
+    })),
+    [diagnosedProblems]
+  );
+
+  const mappedOptimizations: ProtocolOptimization[] = useMemo(() =>
+    (possibleSolutions || []).map((s) => ({
+      description: `${s.problem}: ${s.solutions[0] || ""}`,
+      impact: s.protocolChanges || s.solutions.slice(1).join("; ") || "See solutions tab for details",
+    })),
+    [possibleSolutions]
+  );
 
   // Protocol upload (reuses /api/upload)
   const onProtocolDrop = useCallback(async (acceptedFiles: File[]) => {
@@ -245,6 +282,7 @@ export default function HowDidItGo() {
           protocolText,
           experimentSummary,
           dataFiles,
+          skillText: skillText || undefined,
         }),
       });
 
@@ -317,6 +355,8 @@ export default function HowDidItGo() {
     setPageState("input");
     setProtocolText("");
     setProtocolFileName(null);
+    setSkillText("");
+    setSkillOpen(false);
     setExperimentSummary("");
     setDataFiles([]);
     setDataFileNames([]);
@@ -326,6 +366,75 @@ export default function HowDidItGo() {
     setUpdatedProtocol(null);
     setFollowUpQuestions([]);
     setError(null);
+  };
+
+  const [copied, setCopied] = useState(false);
+  const reportTitle = protocolFileName?.replace(/\.[^.]+$/, "") || "Experiment";
+
+  const buildPlainTextReport = () => {
+    const sections: string[] = [];
+    sections.push(`EXPERIMENT REPORT: ${reportTitle}`);
+    sections.push(`Generated: ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`);
+    sections.push("");
+    if (experimentSummary) {
+      sections.push("## What Happened");
+      sections.push(experimentSummary);
+      sections.push("");
+    }
+    if (dataInterpretations?.length) {
+      sections.push("## Data Review");
+      for (const di of dataInterpretations) {
+        sections.push(`${di.file}: ${di.summary}`);
+        if (di.concerns.length) di.concerns.forEach((c) => sections.push(`  - ${c}`));
+        sections.push("");
+      }
+    }
+    if (diagnosedProblems?.length) {
+      sections.push("## Diagnosed Problems");
+      for (const p of diagnosedProblems) {
+        sections.push(`[${p.severity.toUpperCase()}] ${p.title}${p.relatedProtocolStep ? ` (Step ${p.relatedProtocolStep})` : ""}`);
+        sections.push(`  Evidence: ${p.evidence}`);
+        sections.push(`  Likely cause: ${p.likelyCause}`);
+        sections.push("");
+      }
+    }
+    if (possibleSolutions?.length) {
+      sections.push("## Solutions");
+      for (const s of possibleSolutions) {
+        sections.push(`${s.problem}:`);
+        s.solutions.forEach((sol) => sections.push(`  - ${sol}`));
+        if (s.protocolChanges) sections.push(`  Protocol change: ${s.protocolChanges}`);
+        sections.push("");
+      }
+    }
+    if (updatedProtocol) {
+      sections.push("## Updated Protocol");
+      sections.push(updatedProtocol);
+    }
+    return sections.join("\n");
+  };
+
+  const handleCopyReport = async () => {
+    await navigator.clipboard.writeText(buildPlainTextReport());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleEmailReport = () => {
+    const subject = encodeURIComponent(`Experiment Report: ${reportTitle}`);
+    const body = encodeURIComponent(buildPlainTextReport());
+    window.open(`mailto:?subject=${subject}&body=${body}`, "_self");
+  };
+
+  const handleDownloadReport = () => {
+    exportDiagnosisReport({
+      protocolTitle: reportTitle,
+      experimentSummary,
+      dataInterpretations: dataInterpretations ?? undefined,
+      diagnosedProblems: diagnosedProblems ?? undefined,
+      possibleSolutions: possibleSolutions ?? undefined,
+      updatedProtocol: updatedProtocol ?? undefined,
+    });
   };
 
   // Skeleton
@@ -388,9 +497,40 @@ export default function HowDidItGo() {
               </Button>
             </Link>
             {pageState === "results" && (
-              <Button variant="secondary" size="sm" onClick={reset}>
-                New Diagnosis
-              </Button>
+              <>
+                <Button variant="secondary" size="sm" onClick={handleDownloadReport}>
+                  <Download className="w-3.5 h-3.5" />
+                  Export
+                </Button>
+                <Button variant="secondary" size="sm" onClick={handleEmailReport}>
+                  <Mail className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Email</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const reportData: DiagnosisReportData = {
+                      source: "diagnosis",
+                      protocolTitle: protocolFileName?.replace(/\.[^.]+$/, "") || "Experiment",
+                      experimentSummary,
+                      dataInterpretations: dataInterpretations ?? [],
+                      diagnosedProblems: diagnosedProblems ?? [],
+                      possibleSolutions: possibleSolutions ?? [],
+                      updatedProtocol: updatedProtocol ?? "",
+                    };
+                    sessionStorage.removeItem("fmp:reportMarkdown");
+                    sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
+                    router.push("/report");
+                  }}
+                >
+                  <ScrollText className="w-3.5 h-3.5" />
+                  Full Report
+                </Button>
+                <Button variant="secondary" size="sm" onClick={reset}>
+                  New Diagnosis
+                </Button>
+              </>
             )}
             <span className="text-xs text-slate-500 hidden sm:inline">{session.user?.email}</span>
             <Button variant="ghost" size="sm" onClick={() => signOut()}>
@@ -609,6 +749,56 @@ export default function HowDidItGo() {
               </Card>
             </div>
 
+            {/* Add Skill (collapsible) */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSkillOpen((v) => !v)}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+              >
+                {(skillOpen || !!skillText) ? (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5" />
+                )}
+                <Wand2 className="w-3.5 h-3.5" />
+                Add Skill
+                {skillText && (
+                  <span className="ml-auto text-xs text-slate-400">
+                    {skillText.length.toLocaleString()} / 5,000 chars
+                  </span>
+                )}
+              </button>
+              {(skillOpen || !!skillText) && (
+                <div className="px-4 pb-4 space-y-3 border-t border-slate-100">
+                  <p className="text-xs text-slate-500 pt-3">
+                    Paste or drop a skill file (.md / .txt) with domain-specific interpretation instructions.
+                  </p>
+                  <textarea
+                    value={skillText}
+                    onChange={(e) => setSkillText(e.target.value.slice(0, 5000))}
+                    placeholder="Paste skill instructions here..."
+                    className="w-full h-28 p-3 rounded-lg border border-slate-200 text-xs font-mono text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-400">
+                      {skillText.length.toLocaleString()} / 5,000
+                    </span>
+                    {skillText && (
+                      <button
+                        type="button"
+                        onClick={() => setSkillText("")}
+                        className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Error */}
             {error && (
               <Card>
@@ -676,7 +866,7 @@ export default function HowDidItGo() {
                     )}
                   </TabsTrigger>
                   <TabsTrigger value="problems">
-                    What Went Wrong
+                    Evaluation
                     {diagnosedProblems && (
                       <span className="ml-1.5 text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full">
                         {diagnosedProblems.length}
@@ -684,7 +874,8 @@ export default function HowDidItGo() {
                     )}
                   </TabsTrigger>
                   <TabsTrigger value="solutions">Solutions</TabsTrigger>
-                  <TabsTrigger value="protocol">Updated Protocol</TabsTrigger>
+                  <TabsTrigger value="review">Review</TabsTrigger>
+                  <TabsTrigger value="improved">Improved Protocol</TabsTrigger>
                   <TabsTrigger value="chat">
                     <Microscope className="w-3.5 h-3.5" />
                     Chat
@@ -729,7 +920,7 @@ export default function HowDidItGo() {
                   )}
                 </TabsContent>
 
-                {/* What Went Wrong */}
+                {/* Evaluation */}
                 <TabsContent value="problems">
                   {diagnosedProblems === null ? (
                     <SectionSkeleton rows={4} />
@@ -795,18 +986,37 @@ export default function HowDidItGo() {
                   )}
                 </TabsContent>
 
-                {/* Updated Protocol */}
-                <TabsContent value="protocol">
+                {/* Review — Annotated Protocol */}
+                <TabsContent value="review">
                   {updatedProtocol === null ? (
-                    <SectionSkeleton rows={5} />
+                    <SectionSkeleton rows={4} />
                   ) : (
-                    <Card>
-                      <div className="prose prose-sm max-w-none prose-slate">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {updatedProtocol}
-                        </ReactMarkdown>
-                      </div>
-                    </Card>
+                    <AnnotatedProtocol
+                      protocolText={protocolText}
+                      improvedText={updatedProtocol}
+                      issues={mappedIssues}
+                      optimizations={mappedOptimizations}
+                    />
+                  )}
+                </TabsContent>
+
+                {/* Improved Protocol */}
+                <TabsContent value="improved">
+                  {updatedProtocol === null ? (
+                    <SectionSkeleton rows={6} />
+                  ) : (
+                    <ImprovedProtocol
+                      analysis={{
+                        protocolTitle: "Updated Protocol",
+                        summary: "",
+                        steps: [],
+                        issues: mappedIssues,
+                        optimizations: mappedOptimizations,
+                        improvedProtocol: updatedProtocol,
+                        references: [],
+                      }}
+                      originalText={protocolText}
+                    />
                   )}
                 </TabsContent>
 
@@ -818,10 +1028,44 @@ export default function HowDidItGo() {
                       experimentSummary={experimentSummary}
                       diagnosisSummary={diagnosisSummary}
                       initialQuestions={followUpQuestions}
+                      skillText={skillText}
                     />
                   </div>
                 </TabsContent>
               </Tabs>
+
+              {/* Export bar */}
+              <Card>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-800">Save your report</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Download as Word, copy to clipboard, or email to yourself or your PI</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="primary" size="sm" onClick={handleDownloadReport}>
+                      <Download className="w-3.5 h-3.5" />
+                      Download .docx
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={handleEmailReport}>
+                      <Mail className="w-3.5 h-3.5" />
+                      Email
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={handleCopyReport}>
+                      {copied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-green-600" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          Copy
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
           </div>
         )}
       </main>
