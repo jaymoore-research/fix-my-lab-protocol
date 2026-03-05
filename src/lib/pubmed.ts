@@ -141,8 +141,9 @@ export function buildSearchQueries(info: {
   manufacturer: string;
   keyReagents: string[];
   organism: string;
+  criticalSteps?: string[];
 }): string[] {
-  const { technique, kit, manufacturer, keyReagents, organism } = info;
+  const { technique, kit, manufacturer, keyReagents, organism, criticalSteps } = info;
   if (!technique) return [];
 
   const queries: string[] = [];
@@ -164,15 +165,24 @@ export function buildSearchQueries(info: {
   // 5. Review article (filtered by article type)
   queries.push(`${technique} review[pt] protocol`);
 
-  // 6. Reagent-specific — pick the most distinctive reagent
-  if (keyReagents.length > 0) {
-    const reagent = keyReagents[0];
+  // 6. Reagent-specific — search top 2 distinctive reagents
+  for (const reagent of keyReagents.slice(0, 2)) {
     queries.push(`${reagent} ${technique} protocol`);
   }
 
   // 7. Organism-specific if provided
   if (organism) {
     queries.push(`${technique} ${organism} protocol`);
+  }
+
+  // 8. Critical step-specific — search the most failure-prone step
+  if (criticalSteps && criticalSteps.length > 0) {
+    queries.push(`${criticalSteps[0]} ${technique} troubleshooting`);
+  }
+
+  // 9. Comparison / benchmarking studies
+  if (kit) {
+    queries.push(`${technique} kit comparison performance`);
   }
 
   return queries;

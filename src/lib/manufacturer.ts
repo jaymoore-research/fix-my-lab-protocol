@@ -67,15 +67,17 @@ export async function fetchManufacturerProtocol(info: {
   // Build search queries
   const queries: string[] = [];
   const domain = manufacturer ? guessManufacturerDomain(manufacturer) : null;
+  const siteFilter = domain ? ` site:${domain}` : "";
 
   if (kit) {
-    const siteFilter = domain ? ` site:${domain}` : "";
+    // Protocol / handbook
     queries.push(`"${kit}" protocol handbook${siteFilter}`);
+    // Troubleshooting guide / FAQ
+    queries.push(`"${kit}" troubleshooting FAQ${siteFilter}`);
   }
 
   if (manufacturer && keyReagents.length > 0) {
     const reagent = keyReagents[0];
-    const siteFilter = domain ? ` site:${domain}` : "";
     queries.push(`"${reagent}" protocol instructions${siteFilter}`);
   }
 
@@ -84,13 +86,18 @@ export async function fetchManufacturerProtocol(info: {
     queries.push(`${technique} protocol ${manufacturer}`);
   }
 
+  // Try reagent-specific manufacturer pages even without a named kit
+  if (queries.length === 0 && keyReagents.length > 0) {
+    queries.push(`"${keyReagents[0]}" protocol manufacturer instructions`);
+  }
+
   if (queries.length === 0) return empty;
 
   // Search and fetch in parallel (max 2 queries)
   const protocols: ManufacturerProtocol[] = [];
 
   const fetchResults = await Promise.all(
-    queries.slice(0, 2).map(async (query) => {
+    queries.slice(0, 3).map(async (query) => {
       try {
         // Use Google search to find the protocol page
         const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}&num=3`;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import {
@@ -220,7 +220,18 @@ export default function Home() {
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysisStatus, setAnalysisStatus] = useState<string | null>(null);
-  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0 });
+  const [analysisStats, setAnalysisStats] = useState({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0 });
+  const [analysisStartTime, setAnalysisStartTime] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // Timer for analysis duration
+  useEffect(() => {
+    if (analysisStartTime === null) return;
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - analysisStartTime) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [analysisStartTime]);
 
   // Ref to avoid circular dependency: onDrop (useCallback) needs analyzeProtocol,
   // but analyzeProtocol is defined later. The ref is always current.
@@ -291,7 +302,9 @@ export default function Home() {
 
     setAppState("analyzing");
     setError(null);
-    setAnalysisStats({ apiCalls: 0, agents: 0, tokens: 0 });
+    setAnalysisStats({ apiCalls: 0, agents: 0, tokens: 0, papers: 0, threads: 0, sources: 0, contextWords: 0 });
+    setAnalysisStartTime(Date.now());
+    setElapsedSeconds(0);
     setProtocolMeta(null);
     setSteps(null);
     setIssues(null);
@@ -375,7 +388,16 @@ export default function Home() {
               case "status":
                 setAnalysisStatus(obj.message);
                 if (obj.apiCalls != null || obj.agents != null) {
-                  setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0, tokens: obj.tokens ?? 0 });
+                  setAnalysisStats((prev) => ({
+                    ...prev,
+                    apiCalls: obj.apiCalls ?? prev.apiCalls,
+                    agents: obj.agents ?? prev.agents,
+                    tokens: obj.tokens ?? prev.tokens,
+                    ...(obj.papers != null && { papers: obj.papers }),
+                    ...(obj.threads != null && { threads: obj.threads }),
+                    ...(obj.sources != null && { sources: obj.sources }),
+                    ...(obj.contextWords != null && { contextWords: obj.contextWords }),
+                  }));
                 }
                 break;
               case "meta":
@@ -421,7 +443,12 @@ export default function Home() {
                 setAppState("results");
                 break;
               case "stats":
-                setAnalysisStats({ apiCalls: obj.apiCalls ?? 0, agents: obj.agents ?? 0, tokens: obj.tokens ?? 0 });
+                setAnalysisStats((prev) => ({
+                  ...prev,
+                  apiCalls: obj.apiCalls ?? prev.apiCalls,
+                  agents: obj.agents ?? prev.agents,
+                  tokens: obj.tokens ?? prev.tokens,
+                }));
                 break;
             }
           } catch {

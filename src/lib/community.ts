@@ -80,8 +80,10 @@ export function buildCommunityQueries(info: {
   technique: string;
   kit: string;
   keyReagents: string[];
+  organism?: string;
+  criticalSteps?: string[];
 }): string[] {
-  const { technique, kit, keyReagents } = info;
+  const { technique, kit, keyReagents, organism, criticalSteps } = info;
   if (!technique) return [];
 
   const queries: string[] = [];
@@ -97,10 +99,23 @@ export function buildCommunityQueries(info: {
     queries.push(`${kit} problems issues`);
   }
 
-  // 4. Reagent-specific common issues
-  if (keyReagents.length > 0) {
-    queries.push(`${keyReagents[0]} ${technique} problem`);
+  // 4. Reagent-specific common issues (top 2 reagents)
+  for (const reagent of keyReagents.slice(0, 2)) {
+    queries.push(`${reagent} ${technique} problem`);
   }
+
+  // 5. Organism/sample-specific advice
+  if (organism) {
+    queries.push(`${technique} ${organism} troubleshooting`);
+  }
+
+  // 6. Critical step-specific community experience
+  if (criticalSteps && criticalSteps.length > 0) {
+    queries.push(`${criticalSteps[0]} failed ${technique}`);
+  }
+
+  // 7. Yield / quality optimization
+  queries.push(`${technique} low yield improve`);
 
   return queries;
 }

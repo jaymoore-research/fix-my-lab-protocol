@@ -114,21 +114,21 @@ ${protocolText.slice(0, 2500)}`,
 /**
  * Fetch literature context using multi-strategy PubMed search.
  */
-async function fetchLiteratureContext(info: ProtocolInfo): Promise<string> {
+async function fetchLiteratureContext(info: ProtocolInfo): Promise<{ context: string; count: number }> {
   const queries = buildSearchQueries(info);
-  if (queries.length === 0) return "";
+  if (queries.length === 0) return { context: "", count: 0 };
   const articles = await searchPubMedMultiStrategy(queries, 10);
-  return formatArticlesAsContext(articles);
+  return { context: formatArticlesAsContext(articles), count: articles.length };
 }
 
 /**
  * Fetch community context using multi-strategy Reddit search.
  */
-async function fetchCommunityContext(info: ProtocolInfo): Promise<string> {
+async function fetchCommunityContext(info: ProtocolInfo): Promise<{ context: string; count: number }> {
   const queries = buildCommunityQueries(info);
-  if (queries.length === 0) return "";
+  if (queries.length === 0) return { context: "", count: 0 };
   const threads = await searchCommunityMultiStrategy(queries);
-  return formatCommunityAsContext(threads);
+  return { context: formatCommunityAsContext(threads), count: threads.length };
 }
 
 /**
@@ -375,7 +375,7 @@ export async function POST(request: NextRequest) {
         const track = <T,>(promise: Promise<T>, count = 1): Promise<T> =>
           promise.then((result) => { agents += count; emitProgress(); return result; });
 
-        const [literatureContext, communityContext, commonIssues, manufacturerResult] = await Promise.all([
+        const [literatureResult, communityResult, commonIssues, manufacturerResult] = await Promise.all([
           // Literature agent: includes N parallel PubMed searches internally
           track(fetchLiteratureContext(protocolInfo), 1 + litQueries.length),
           // Community agent: includes M parallel Reddit searches internally
@@ -387,6 +387,15 @@ export async function POST(request: NextRequest) {
         ]);
         totalTokens += commonIssues.usage.input_tokens + commonIssues.usage.output_tokens;
 
+        // Compute research stats
+        const papers = literatureResult.count;
+        const threads = communityResult.count;
+        const sources = papers + threads + (manufacturerResult.context ? 1 : 0);
+        const contextWords = [
+          literatureResult.context, communityResult.context,
+          commonIssues.context, manufacturerResult.context,
+        ].filter(Boolean).join(" ").split(/\s+/).length;
+
         // Stream potential issues data to client for the Potential Issues tab
         if (commonIssues.structured) {
           controller.enqueue(encoder.encode(
@@ -397,12 +406,12 @@ export async function POST(request: NextRequest) {
         // ── Phase 3: Build fully-enriched system prompt ──────────────
         let enrichedSystem = SYSTEM_PROMPT;
 
-        if (literatureContext) {
-          enrichedSystem += `\n\n## Reference Literature (from PubMed)\nCite these using (Author et al., Year) format when your feedback relates to their findings.\n\n${literatureContext}`;
+        if (literatureResult.context) {
+          enrichedSystem += `\n\n## Reference Literature (from PubMed)\nCite these using (Author et al., Year) format when your feedback relates to their findings.\n\n${literatureResult.context}`;
         }
 
-        if (communityContext) {
-          enrichedSystem += `\n\n## Community Discussions (from lab forums)\nCite as (r/subreddit) when referencing a community-reported pitfall.\n\n${communityContext}`;
+        if (communityResult.context) {
+          enrichedSystem += `\n\n## Community Discussions (from lab forums)\nCite as (r/subreddit) when referencing a community-reported pitfall.\n\n${communityResult.context}`;
         }
 
         if (commonIssues.context) {
@@ -421,7 +430,11 @@ export async function POST(request: NextRequest) {
         }
 
         // ── Phase 4: Main analysis with full research context ────────
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "status", message: "Analysing protocol with research context...", apiCalls: ++apiCalls, agents, tokens: totalTokens }) + "\n"));
+        controller.enqueue(encoder.encode(JSON.stringify({
+          type: "status", message: "Analysing protocol with research context...",
+          apiCalls: ++apiCalls, agents, tokens: totalTokens,
+          papers, threads, sources, contextWords,
+        }) + "\n"));
 
         const stream = client.messages.stream({
           model: "claude-opus-4-6",
@@ -445,7 +458,10 @@ export async function POST(request: NextRequest) {
         if (buffer.trim()) {
           controller.enqueue(encoder.encode(buffer.trim() + "\n"));
         }
-        controller.enqueue(encoder.encode(JSON.stringify({ type: "stats", apiCalls, agents, tokens: totalTokens }) + "\n"));
+        controller.enqueue(encoder.encode(JSON.stringify({
+          type: "stats", apiCalls, agents, tokens: totalTokens,
+          papers, threads, sources, contextWords,
+        }) + "\n"));
         controller.close();
       } catch (err) {
         controller.error(err);
