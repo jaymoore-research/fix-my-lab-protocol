@@ -11,7 +11,6 @@ import {
   X,
   FileSearch,
   Beaker,
-  Stethoscope,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -79,12 +78,6 @@ export default function ReportPage() {
               <Button variant="secondary" size="sm">
                 <Beaker className="w-3.5 h-3.5" />
                 Fix My Protocol
-              </Button>
-            </Link>
-            <Link href="/how-did-it-go">
-              <Button variant="secondary" size="sm">
-                <Stethoscope className="w-3.5 h-3.5" />
-                How Did It Go?
               </Button>
             </Link>
           </div>

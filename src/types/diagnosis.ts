@@ -27,18 +27,3 @@ export interface PossibleSolution {
   solutions: string[];
   protocolChanges: string | null;
 }
-
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  /** Optional image attachments (base64 data URLs) */
-  images?: string[];
-}
-
-export interface DiagnosisResult {
-  dataInterpretations: DataInterpretation[];
-  diagnosedProblems: DiagnosedProblem[];
-  possibleSolutions: PossibleSolution[];
-  updatedProtocol: string;
-  followUpQuestions: string[];
-}

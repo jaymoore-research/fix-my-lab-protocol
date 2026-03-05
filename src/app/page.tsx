@@ -8,7 +8,6 @@ import {
   FileDown,
   AlertTriangle,
   CheckCircle,
-  Info,
   Loader2,
   Beaker,
   Search,
@@ -23,13 +22,14 @@ import {
   Send,
   FlaskConical,
   LogOut,
-  Stethoscope,
+
   ScrollText,
   Copy,
   Check,
   Share2,
+  HelpCircle,
 } from "lucide-react";
-import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Card } from "@/components/ui/card";
@@ -52,6 +52,7 @@ import type {
   ReagentProduct,
 } from "@/types/analysis";
 import type { AnalysisReportData } from "@/types/report";
+import type { DataFile } from "@/types/diagnosis";
 import type { CommunityThread } from "@/app/api/search-community/route";
 import type { PotentialIssuesResult } from "@/app/api/potential-issues/route";
 import type { ChaseEmail } from "@/app/api/chase-for-me/route";
@@ -108,6 +109,8 @@ export default function Home() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [protocolText, setProtocolText] = useState("");
   const [skillText, setSkillText] = useState("");
+  const [rawDataFiles, setRawDataFiles] = useState<File[]>([]);
+  const [comments, setComments] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   // Per-section streaming state — null = still loading, value = ready to render
   const [protocolMeta, setProtocolMeta] = useState<{
@@ -120,6 +123,7 @@ export default function Home() {
   const [references, setReferences] = useState<ProtocolReference[] | null>(null);
   const [reagentProducts, setReagentProducts] = useState<ReagentProduct[] | null>(null);
   const [improvedProtocol, setImprovedProtocol] = useState<string | null>(null);
+  const [reviewedText, setReviewedText] = useState<string | null>(null);
 
   // Synthetic full analysis object for child components (null until core sections arrive)
   const analysis: AnalysisResult | null =
@@ -224,6 +228,7 @@ export default function Home() {
     setReferences(null);
     setReagentProducts(null);
     setImprovedProtocol(null);
+    setReviewedText(null);
     setLiterature([]);
     setLiteratureLoading(false);
     setCommunityThreads([]);
@@ -233,10 +238,25 @@ export default function Home() {
     setChaseEmails([]);
 
     try {
+      // Upload data files if any
+      let parsedDataFiles: DataFile[] | undefined;
+      if (rawDataFiles.length > 0) {
+        const formData = new FormData();
+        for (const f of rawDataFiles) formData.append("files", f);
+        const uploadRes = await fetch("/api/upload-data", { method: "POST", body: formData });
+        const uploadData = await uploadRes.json();
+        if (uploadData.success) parsedDataFiles = uploadData.files;
+      }
+
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, skillText: skillText || undefined }),
+        body: JSON.stringify({
+          text,
+          skillText: skillText || undefined,
+          dataFiles: parsedDataFiles,
+          comments: comments || undefined,
+        }),
       });
 
       if (!res.ok) {
@@ -463,6 +483,8 @@ export default function Home() {
     setAppState("input");
     setProtocolText("");
     setSkillText("");
+    setRawDataFiles([]);
+    setComments("");
     setFileName(null);
     setProtocolMeta(null);
     setSteps(null);
@@ -471,6 +493,7 @@ export default function Home() {
     setReferences(null);
     setReagentProducts(null);
     setImprovedProtocol(null);
+    setReviewedText(null);
     setLiterature([]);
     setCommunityThreads([]);
     setProductInfo({});
@@ -480,7 +503,7 @@ export default function Home() {
   };
 
   const handleShare = async () => {
-    const content = improvedProtocol ?? protocolText;
+    const content = reviewedText ?? improvedProtocol ?? protocolText;
     const title = protocolMeta?.protocolTitle ?? "Lab Protocol";
     const file = new File([content], `${title}.txt`, { type: "text/plain" });
     try {
@@ -559,48 +582,8 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href="/how-did-it-go"
-              onClick={() => {
-                if (protocolText) {
-                  sessionStorage.setItem("fmp:protocolText", protocolText);
-                  if (fileName) sessionStorage.setItem("fmp:protocolFileName", fileName);
-                  if (skillText) sessionStorage.setItem("fmp:skillText", skillText);
-                }
-              }}
-            >
-              <Button variant="secondary" size="sm">
-                <Stethoscope className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">How Did It Go?</span>
-              </Button>
-            </Link>
             {appState === "results" && (
               <>
-                {analysis && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      const reportData: AnalysisReportData = {
-                        source: "analysis",
-                        protocolTitle: analysis.protocolTitle,
-                        summary: analysis.summary,
-                        steps: analysis.steps,
-                        issues: analysis.issues,
-                        optimizations: analysis.optimizations,
-                        improvedProtocol: analysis.improvedProtocol,
-                        references: analysis.references,
-                        reagentProducts: analysis.reagentProducts ?? [],
-                      };
-                      sessionStorage.removeItem("fmp:reportMarkdown");
-                      sessionStorage.setItem("fmp:reportData", JSON.stringify(reportData));
-                      router.push("/report");
-                    }}
-                  >
-                    <ScrollText className="w-3.5 h-3.5" />
-                    Full Report
-                  </Button>
-                )}
                 <Button variant="secondary" size="sm" onClick={reset}>
                   New Analysis
                 </Button>
@@ -623,6 +606,11 @@ export default function Home() {
             setProtocolText={setProtocolText}
             skillText={skillText}
             setSkillText={setSkillText}
+            dataFiles={rawDataFiles}
+            onDataFileDrop={(files) => setRawDataFiles((prev) => [...prev, ...files].slice(0, 5))}
+            onRemoveDataFile={(i) => setRawDataFiles((prev) => prev.filter((_, j) => j !== i))}
+            comments={comments}
+            setComments={setComments}
             uploading={appState === "uploading"}
             fileName={fileName}
             onFileDrop={onDrop}
@@ -729,10 +717,6 @@ export default function Home() {
                   <FileSearch className="w-4 h-4 mr-1.5" />
                   Review
                 </TabsTrigger>
-                <TabsTrigger value="reagents">
-                  <Beaker className="w-4 h-4 mr-1.5" />
-                  Reagents
-                </TabsTrigger>
                 <TabsTrigger value="potential-issues">
                   <Globe className="w-4 h-4 mr-1.5" />
                   Common Issues
@@ -745,18 +729,26 @@ export default function Home() {
                   <MessageSquare className="w-4 h-4 mr-1.5" />
                   Community
                 </TabsTrigger>
+                <TabsTrigger value="reagents">
+                  <Beaker className="w-4 h-4 mr-1.5" />
+                  Reagents
+                </TabsTrigger>
                 <TabsTrigger value="chase-for-me">
                   <Mail className="w-4 h-4 mr-1.5" />
                   Customer Support
                 </TabsTrigger>
+                <TabsTrigger value="faq">
+                  <HelpCircle className="w-4 h-4 mr-1.5" />
+                  FAQ
+                </TabsTrigger>
               </TabsList>
 
-              {/* Overview — General notes only */}
+              {/* Overview */}
               <TabsContent value="analysis">
                 {analysis === null ? (
                   <SectionSkeleton rows={3} />
                 ) : (
-                <div className="space-y-3">
+                <div className="space-y-5">
                   {/* Summary */}
                   {analysis.summary && (
                     <Card>
@@ -764,13 +756,72 @@ export default function Home() {
                     </Card>
                   )}
 
-                  {/* General issues and suggestions (not tied to a specific step) */}
+                  {/* Issues by step */}
+                  {(analysis.issues.length > 0 || analysis.optimizations.length > 0) && (() => {
+                    const stepData = analysis.steps.map((s) => {
+                      const stepIssues = analysis.issues.filter((i) => i.step === s.number);
+                      const stepOpts = analysis.optimizations.filter((o) => o.step === s.number);
+                      const crit = stepIssues.filter((i) => i.severity === "critical").length;
+                      const warn = stepIssues.filter((i) => i.severity === "warning").length;
+                      const info = stepIssues.filter((i) => i.severity === "info").length;
+                      const tooltip = [
+                        ...stepIssues.map((i) => `[${i.severity}] ${i.description}`),
+                        ...stepOpts.map((o) => `[suggestion] ${o.description}`),
+                      ].join("\n");
+                      return { number: s.number, crit, warn, info, opts: stepOpts.length, total: stepIssues.length + stepOpts.length, tooltip };
+                    }).filter((s) => s.total > 0);
+
+                    if (stepData.length === 0) return null;
+                    const maxPerStep = Math.max(...stepData.map((s) => s.total), 1);
+
+                    return (
+                      <Card>
+                        <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Issues by Step</h4>
+                        <div className="space-y-2.5">
+                          {stepData.map((s) => (
+                            <div key={s.number} className="flex items-center gap-2 cursor-default" title={s.tooltip}>
+                              <span className="text-xs font-medium text-slate-700 w-8 flex-shrink-0 text-right">{s.number}</span>
+                              <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden flex">
+                                {s.crit > 0 && (
+                                  <div className="bg-red-500 transition-all" style={{ width: `${(s.crit / maxPerStep) * 100}%` }} />
+                                )}
+                                {s.warn > 0 && (
+                                  <div className="bg-amber-400 transition-all" style={{ width: `${(s.warn / maxPerStep) * 100}%` }} />
+                                )}
+                                {s.info > 0 && (
+                                  <div className="bg-blue-400 transition-all" style={{ width: `${(s.info / maxPerStep) * 100}%` }} />
+                                )}
+                                {s.opts > 0 && (
+                                  <div className="bg-violet-400 transition-all" style={{ width: `${(s.opts / maxPerStep) * 100}%` }} />
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1 w-20 flex-shrink-0">
+                                {s.crit > 0 && <span className="text-[10px] font-semibold text-red-600">{s.crit}C</span>}
+                                {s.warn > 0 && <span className="text-[10px] font-semibold text-amber-600">{s.warn}W</span>}
+                                {s.info > 0 && <span className="text-[10px] font-semibold text-blue-500">{s.info}I</span>}
+                                {s.opts > 0 && <span className="text-[10px] font-semibold text-violet-500">{s.opts}S</span>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-100">
+                          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-500" />Critical</span>
+                          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400" />Warning</span>
+                          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-blue-400" />Info</span>
+                          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-violet-400" />Suggestion</span>
+                        </div>
+                      </Card>
+                    );
+                  })()}
+
+                  {/* General notes */}
                   {(() => {
                     const generalIssues = analysis.issues.filter((i) => !i.step);
                     const generalOpts = analysis.optimizations.filter((o) => !o.step);
                     if (generalIssues.length === 0 && generalOpts.length === 0) return null;
                     return (
                       <div className="space-y-2">
+                        <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide">General Notes</h4>
                         {generalIssues.map((issue, i) => (
                           <div key={`gi-${i}`} className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white border border-slate-200">
                             <Badge variant={issue.severity === "critical" ? "error" : issue.severity === "warning" ? "warning" : "info"}>
@@ -789,13 +840,6 @@ export default function Home() {
                     );
                   })()}
 
-                  {/* Counts summary */}
-                  {(analysis.issues.length > 0 || analysis.optimizations.length > 0) && (
-                    <p className="text-xs text-slate-400 pt-2">
-                      {analysis.issues.length} issue{analysis.issues.length !== 1 ? "s" : ""} · {analysis.optimizations.length} suggestion{analysis.optimizations.length !== 1 ? "s" : ""} · See Review tab for inline details
-                    </p>
-                  )}
-
                   {analysis.issues.length === 0 && analysis.optimizations.length === 0 && (
                     <Card className="text-center">
                       <CheckCircle className="w-10 h-10 text-green-500 mx-auto mb-2" />
@@ -810,130 +854,71 @@ export default function Home() {
               <TabsContent value="review">
                 {analysis ? (
                   <div className="space-y-4">
+                    {/* Export bar */}
+                    {analysis.improvedProtocol && (
+                      <Card className="p-4">
+                        <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Export improved protocol</h4>
+                        <ul className="space-y-2">
+                          <li className="flex items-center gap-3">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={async () => {
+                                await copyToClipboard(reviewedText ?? analysis.improvedProtocol);
+                                setCopied(true);
+                                setTimeout(() => setCopied(false), 2000);
+                              }}
+                            >
+                              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copied ? "Copied" : "Copy to clipboard"}
+                            </Button>
+                          </li>
+                          <li className="flex items-center gap-3">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => exportToDocx(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              Download as Word (.docx)
+                            </Button>
+                          </li>
+                          <li className="flex items-center gap-3">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => exportToPdf(reviewedText ?? analysis.improvedProtocol, analysis.protocolTitle)}
+                            >
+                              <FileDown className="w-3.5 h-3.5" />
+                              Download as PDF
+                            </Button>
+                          </li>
+                          {typeof navigator !== "undefined" && !!navigator.share && (
+                            <li className="flex items-center gap-3">
+                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300 flex-shrink-0" />
+                              <Button variant="secondary" size="sm" onClick={handleShare}>
+                                <Share2 className="w-3.5 h-3.5" />
+                                Share
+                              </Button>
+                            </li>
+                          )}
+                        </ul>
+                      </Card>
+                    )}
+
                     <AnnotatedProtocol
                       protocolText={protocolText}
                       improvedText={analysis.improvedProtocol}
                       issues={analysis.issues}
                       optimizations={analysis.optimizations}
+                      onWorkingTextChange={setReviewedText}
                     />
-
-                    {/* Export bar */}
-                    {analysis.improvedProtocol && (
-                      <Card className="p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-medium text-slate-500 mr-2">Export improved protocol:</span>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={async () => {
-                              await copyToClipboard(analysis.improvedProtocol);
-                              setCopied(true);
-                              setTimeout(() => setCopied(false), 2000);
-                            }}
-                          >
-                            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copied ? "Copied" : "Copy"}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => exportToDocx(analysis.improvedProtocol, analysis.protocolTitle)}
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            Word
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => exportToPdf(analysis.improvedProtocol, analysis.protocolTitle)}
-                          >
-                            <FileDown className="w-3.5 h-3.5" />
-                            PDF
-                          </Button>
-                          {typeof navigator !== "undefined" && !!navigator.share && (
-                            <Button variant="secondary" size="sm" onClick={handleShare}>
-                              <Share2 className="w-3.5 h-3.5" />
-                              Share
-                            </Button>
-                          )}
-                        </div>
-                      </Card>
-                    )}
                   </div>
                 ) : (
                   <SectionSkeleton rows={4} />
-                )}
-              </TabsContent>
-
-
-              {/* Reagents & Products */}
-              <TabsContent value="reagents">
-                {reagentProducts === null ? (
-                  <SectionSkeleton rows={3} />
-                ) : reagentProducts.length === 0 ? (
-                  <Card className="text-center py-10">
-                    <Beaker className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-500">No reagents or products identified in this protocol.</p>
-                  </Card>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
-                        <Beaker className="w-5 h-5 text-teal-600" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900">Reagents &amp; Products</h3>
-                        <p className="text-sm text-slate-500 mt-0.5">{reagentProducts.length} reagent{reagentProducts.length !== 1 ? 's' : ''} identified in this protocol.</p>
-                      </div>
-                    </div>
-                    {productsLoading && (
-                      <Card>
-                        <div className="flex items-center gap-2 text-slate-500">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span className="text-sm">Looking up product information...</span>
-                        </div>
-                      </Card>
-                    )}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {reagentProducts.map((product, i) => {
-                        const info = productInfo[product.catalogNumber];
-                        return (
-                          <Card key={i} className="p-4">
-                            <div className="flex-1 min-w-0">
-                              {info?.productUrl ? (
-                                <a
-                                  href={info.productUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1 group"
-                                >
-                                  {product.name}
-                                  <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
-                                </a>
-                              ) : (
-                                <p className="text-sm font-medium text-slate-800">{product.name}</p>
-                              )}
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
-                              </p>
-                              <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
-                            </div>
-                            {info?.description && (
-                              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
-                            )}
-                            <div className="flex flex-wrap items-center gap-2 mt-2">
-                              {product.storageConditions && (
-                                <Badge variant="info">{product.storageConditions}</Badge>
-                              )}
-                              {product.hazards && (
-                                <Badge variant="warning">{product.hazards}</Badge>
-                              )}
-                            </div>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
                 )}
               </TabsContent>
 
@@ -1094,6 +1079,77 @@ export default function Home() {
                 </div>
               </TabsContent>
 
+              {/* Reagents & Products */}
+              <TabsContent value="reagents">
+                {reagentProducts === null ? (
+                  <SectionSkeleton rows={3} />
+                ) : reagentProducts.length === 0 ? (
+                  <Card className="text-center py-10">
+                    <Beaker className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500">No reagents or products identified in this protocol.</p>
+                  </Card>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center flex-shrink-0">
+                        <Beaker className="w-5 h-5 text-teal-600" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-slate-900">Reagents &amp; Products</h3>
+                        <p className="text-sm text-slate-500 mt-0.5">{reagentProducts.length} reagent{reagentProducts.length !== 1 ? 's' : ''} identified in this protocol.</p>
+                      </div>
+                    </div>
+                    {productsLoading && (
+                      <Card>
+                        <div className="flex items-center gap-2 text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span className="text-sm">Looking up product information...</span>
+                        </div>
+                      </Card>
+                    )}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {reagentProducts.map((product, i) => {
+                        const info = productInfo[product.catalogNumber];
+                        return (
+                          <Card key={i} className="p-4">
+                            <div className="flex-1 min-w-0">
+                              {info?.productUrl ? (
+                                <a
+                                  href={info.productUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1 group"
+                                >
+                                  {product.name}
+                                  <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                                </a>
+                              ) : (
+                                <p className="text-sm font-medium text-slate-800">{product.name}</p>
+                              )}
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {product.supplier} — <span className="font-mono">{product.catalogNumber}</span>
+                              </p>
+                              <p className="text-xs text-slate-600 mt-1">{product.purpose}</p>
+                            </div>
+                            {info?.description && (
+                              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{info.description}</p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2 mt-2">
+                              {product.storageConditions && (
+                                <Badge variant="info">{product.storageConditions}</Badge>
+                              )}
+                              {product.hazards && (
+                                <Badge variant="warning">{product.hazards}</Badge>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+
               {/* Chase for Me */}
               <TabsContent value="chase-for-me">
                 {analysis ? (
@@ -1101,6 +1157,52 @@ export default function Home() {
                 ) : (
                   <SectionSkeleton rows={3} />
                 )}
+              </TabsContent>
+
+              {/* FAQ */}
+              <TabsContent value="faq">
+                <div className="max-w-2xl space-y-4">
+                  {[
+                    {
+                      q: "Is my data stored?",
+                      a: "No. Your protocol text, uploaded files, and analysis results are processed in-memory and never saved to any database or disk. Once you close or refresh the page, everything is gone.",
+                    },
+                    {
+                      q: "How is my data processed?",
+                      a: (
+                        <>
+                          All analysis is performed by the{" "}
+                          <a href="https://www.anthropic.com/api" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Anthropic API</a>
+                          {" "}(Claude). Your protocol text and any uploaded data are sent to Anthropic for processing and returned to your browser. Anthropic does not train on API inputs. See their{" "}
+                          <a href="https://www.anthropic.com/policies/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Privacy Policy</a>
+                          {" "}and{" "}
+                          <a href="https://www.anthropic.com/policies/aup" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Usage Policy</a>.
+                        </>
+                      ),
+                    },
+                    {
+                      q: "Can I use this for sensitive or unpublished protocols?",
+                      a: "Your data is sent to Anthropic's API but is not stored by this site or used for model training. If your institution has strict data policies, check with your data governance team before uploading confidential protocols.",
+                    },
+                    {
+                      q: "How accurate is the analysis?",
+                      a: "The AI provides expert-level suggestions but is not infallible. Always validate critical recommendations against published literature and your own domain expertise before changing a protocol.",
+                    },
+                    {
+                      q: "What file formats are supported?",
+                      a: "Protocol upload: PDF, Word (.docx), plain text, and photos of handwritten protocols. Data files: CSV, Excel, images (gel photos, plate reader output), PDF reports, and instrument-specific formats.",
+                    },
+                    {
+                      q: "Is this free?",
+                      a: "Yes. Fix My Lab Protocol is a free research tool. API costs are covered by the project.",
+                    },
+                  ].map(({ q, a }, i) => (
+                    <Card key={i}>
+                      <h4 className="text-sm font-semibold text-slate-800 mb-1">{q}</h4>
+                      <p className="text-sm text-slate-600 leading-relaxed">{a}</p>
+                    </Card>
+                  ))}
+                </div>
               </TabsContent>
             </Tabs>
           </div>

@@ -1,6 +1,7 @@
 export interface ProtocolStep {
   number: number;
   description: string;
+  purpose?: string;
   duration?: string;
   temperature?: string;
   reagents?: string[];
