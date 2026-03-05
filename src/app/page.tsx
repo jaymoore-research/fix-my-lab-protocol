@@ -689,12 +689,11 @@ export default function Home() {
                 const techniqueIdentified = analysisStatus !== "Identifying technique..." && analysisStatus !== null;
                 const researchDone = analysisStatus === "Analysing protocol with research context..." || !!protocolMeta;
                 const items = [
-                  { label: "Reading protocol", done: techniqueIdentified },
-                  { label: "Identifying technique", done: techniqueIdentified },
+                  { label: "Reading protocol & identifying technique", done: techniqueIdentified },
                   { label: "Identifying steps", done: !!steps },
                   { label: "Searching literature", done: researchDone },
                   { label: "Reading community forums", done: researchDone },
-                  { label: "Finding issues (with citations)", done: !!issues },
+                  { label: "Annotating issues", done: !!issues },
                   { label: "Suggesting optimizations", done: !!optimizations },
                   { label: "Generating improved protocol", done: !!improvedProtocol },
                 ];
