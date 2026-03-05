@@ -37,6 +37,7 @@ interface InputViewProps {
   onFileDrop: (files: File[]) => void;
   onAnalyze: () => void;
   onLoadExample: () => void;
+  onLoadTest?: () => void;
 }
 
 export function InputView({
@@ -54,6 +55,7 @@ export function InputView({
   onFileDrop,
   onAnalyze,
   onLoadExample,
+  onLoadTest,
 }: InputViewProps) {
   const [skillOpen, setSkillOpen] = useState(false);
   const onDrop = useCallback(
@@ -215,6 +217,19 @@ export function InputView({
           Analyse Protocol
         </Button>
       </div>
+
+      {/* Test button — instant load with cached data (bottom corner) */}
+      {onLoadTest && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onLoadTest}
+            className="text-[10px] text-slate-300 hover:text-slate-400 transition-colors"
+          >
+            test
+          </button>
+        </div>
+      )}
     </div>
   );
 }
