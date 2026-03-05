@@ -28,6 +28,7 @@ import {
   Copy,
   Check,
   ScrollText,
+  BarChart3,
 } from "lucide-react";
 import Link from "next/link";
 import { exportDiagnosisReport } from "@/lib/export";
@@ -37,6 +38,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ChatPanel } from "@/components/diagnosis/ChatPanel";
+import { DataPlots } from "@/components/diagnosis/DataPlots";
+import { DiagnosisReport } from "@/components/diagnosis/DiagnosisReport";
 import ImprovedProtocol from "@/components/ImprovedProtocol";
 import { AnnotatedProtocol } from "@/components/results/AnnotatedProtocol";
 import { HeroCanvas } from "@/components/HeroCanvas";
@@ -854,170 +857,165 @@ export default function HowDidItGo() {
 
         {/* ── RESULTS STATE ──────────────────────────────────── */}
         {pageState === "results" && (
-          <div className="max-w-3xl mx-auto space-y-6">
-              <Tabs defaultValue="problems">
+          <div className="max-w-4xl mx-auto space-y-6">
+              <Tabs defaultValue="review">
                 <TabsList>
-                  <TabsTrigger value="data">
-                    Data Review
-                    {dataInterpretations && (
-                      <span className="ml-1.5 text-xs bg-slate-200 px-1.5 py-0.5 rounded-full">
-                        {dataInterpretations.length}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="problems">
-                    Evaluation
+                  <TabsTrigger value="review">
+                    <Stethoscope className="w-3.5 h-3.5 mr-1" />
+                    Review
                     {diagnosedProblems && (
                       <span className="ml-1.5 text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full">
                         {diagnosedProblems.length}
                       </span>
                     )}
                   </TabsTrigger>
-                  <TabsTrigger value="solutions">Solutions</TabsTrigger>
-                  <TabsTrigger value="review">Review</TabsTrigger>
-                  <TabsTrigger value="improved">Improved Protocol</TabsTrigger>
+                  <TabsTrigger value="data">
+                    <BarChart3 className="w-3.5 h-3.5 mr-1" />
+                    Data
+                    {dataInterpretations && dataInterpretations.length > 0 && (
+                      <span className="ml-1.5 text-xs bg-slate-200 px-1.5 py-0.5 rounded-full">
+                        {dataInterpretations.length}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="report">
+                    <ScrollText className="w-3.5 h-3.5 mr-1" />
+                    Report
+                  </TabsTrigger>
                   <TabsTrigger value="chat">
                     <Microscope className="w-3.5 h-3.5" />
                     Chat
                   </TabsTrigger>
                 </TabsList>
 
-                {/* Data Review */}
+                {/* Review — Problems + Solutions + Annotated + Improved Protocol */}
+                <TabsContent value="review">
+                  <div className="space-y-6">
+                    {/* Problems summary */}
+                    {diagnosedProblems === null ? (
+                      <SectionSkeleton rows={4} />
+                    ) : diagnosedProblems.length === 0 ? (
+                      <Card>
+                        <div className="flex items-center gap-3 text-green-700">
+                          <CheckCircle className="w-5 h-5" />
+                          <p className="text-sm font-medium">
+                            No major problems detected! Your experiment looks like it went well.
+                          </p>
+                        </div>
+                      </Card>
+                    ) : (
+                      <div className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Evaluation</h3>
+                        {diagnosedProblems.map((prob, i) => (
+                          <Card key={i}>
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                {severityBadge(prob.severity)}
+                                <h4 className="text-sm font-semibold text-slate-800">{prob.title}</h4>
+                                {prob.relatedProtocolStep && (
+                                  <span className="text-xs text-slate-400">Step {prob.relatedProtocolStep}</span>
+                                )}
+                              </div>
+                              <div className="text-sm text-slate-600 space-y-1">
+                                <p><strong>Evidence:</strong> {prob.evidence}</p>
+                                <p><strong>Likely cause:</strong> {prob.likelyCause}</p>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Solutions */}
+                    {possibleSolutions === null ? (
+                      <SectionSkeleton rows={3} />
+                    ) : possibleSolutions.length > 0 && (
+                      <div className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Solutions</h3>
+                        {possibleSolutions.map((sol, i) => (
+                          <Card key={i}>
+                            <div className="space-y-2">
+                              <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                <Lightbulb className="w-4 h-4 text-amber-500" />
+                                {sol.problem}
+                              </h4>
+                              <ul className="text-sm text-slate-600 space-y-1 ml-6">
+                                {sol.solutions.map((s, j) => (
+                                  <li key={j} className="list-disc">{s}</li>
+                                ))}
+                              </ul>
+                              {sol.protocolChanges && (
+                                <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
+                                  <strong>Protocol change:</strong> {sol.protocolChanges}
+                                </div>
+                              )}
+                            </div>
+                          </Card>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Annotated Protocol — inline review with accept/ignore */}
+                    {updatedProtocol === null ? (
+                      <SectionSkeleton rows={4} />
+                    ) : (
+                      <div className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Protocol Review</h3>
+                        <AnnotatedProtocol
+                          protocolText={protocolText}
+                          improvedText={updatedProtocol}
+                          issues={mappedIssues}
+                          optimizations={mappedOptimizations}
+                        />
+                      </div>
+                    )}
+
+                    {/* Improved Protocol with changes view */}
+                    {updatedProtocol === null ? (
+                      <SectionSkeleton rows={6} />
+                    ) : (
+                      <div className="space-y-3">
+                        <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Updated Protocol</h3>
+                        <ImprovedProtocol
+                          analysis={{
+                            protocolTitle: "Updated Protocol",
+                            summary: "",
+                            steps: [],
+                            issues: mappedIssues,
+                            optimizations: mappedOptimizations,
+                            improvedProtocol: updatedProtocol,
+                            references: [],
+                          }}
+                          originalText={protocolText}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Data — plots and visualisations */}
                 <TabsContent value="data">
                   {dataInterpretations === null ? (
                     <SectionSkeleton rows={3} />
-                  ) : dataInterpretations.length === 0 ? (
-                    <Card>
-                      <p className="text-sm text-slate-500">
-                        No data files were provided. Share your gel photos, spreadsheets, or other results
-                        in the chat for analysis.
-                      </p>
-                    </Card>
                   ) : (
-                    <div className="space-y-3">
-                      {dataInterpretations.map((di, i) => (
-                        <Card key={i}>
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4 text-slate-500" />
-                              <h4 className="text-sm font-semibold text-slate-800">{di.file}</h4>
-                            </div>
-                            <p className="text-sm text-slate-600">{di.summary}</p>
-                            {di.concerns.length > 0 && (
-                              <div className="space-y-1">
-                                {di.concerns.map((c, j) => (
-                                  <div key={j} className="flex items-start gap-2 text-sm">
-                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" />
-                                    <span className="text-slate-700">{c}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  )}
-                </TabsContent>
-
-                {/* Evaluation */}
-                <TabsContent value="problems">
-                  {diagnosedProblems === null ? (
-                    <SectionSkeleton rows={4} />
-                  ) : diagnosedProblems.length === 0 ? (
-                    <Card>
-                      <div className="flex items-center gap-3 text-green-700">
-                        <CheckCircle className="w-5 h-5" />
-                        <p className="text-sm font-medium">
-                          No major problems detected! Your experiment looks like it went well.
-                        </p>
-                      </div>
-                    </Card>
-                  ) : (
-                    <div className="space-y-3">
-                      {diagnosedProblems.map((prob, i) => (
-                        <Card key={i}>
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                              {severityBadge(prob.severity)}
-                              <h4 className="text-sm font-semibold text-slate-800">{prob.title}</h4>
-                              {prob.relatedProtocolStep && (
-                                <span className="text-xs text-slate-400">Step {prob.relatedProtocolStep}</span>
-                              )}
-                            </div>
-                            <div className="text-sm text-slate-600 space-y-1">
-                              <p><strong>Evidence:</strong> {prob.evidence}</p>
-                              <p><strong>Likely cause:</strong> {prob.likelyCause}</p>
-                            </div>
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  )}
-                </TabsContent>
-
-                {/* Solutions */}
-                <TabsContent value="solutions">
-                  {possibleSolutions === null ? (
-                    <SectionSkeleton rows={3} />
-                  ) : (
-                    <div className="space-y-3">
-                      {possibleSolutions.map((sol, i) => (
-                        <Card key={i}>
-                          <div className="space-y-2">
-                            <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                              <Lightbulb className="w-4 h-4 text-amber-500" />
-                              {sol.problem}
-                            </h4>
-                            <ul className="text-sm text-slate-600 space-y-1 ml-6">
-                              {sol.solutions.map((s, j) => (
-                                <li key={j} className="list-disc">{s}</li>
-                              ))}
-                            </ul>
-                            {sol.protocolChanges && (
-                              <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800">
-                                <strong>Protocol change:</strong> {sol.protocolChanges}
-                              </div>
-                            )}
-                          </div>
-                        </Card>
-                      ))}
-                    </div>
-                  )}
-                </TabsContent>
-
-                {/* Review — Annotated Protocol */}
-                <TabsContent value="review">
-                  {updatedProtocol === null ? (
-                    <SectionSkeleton rows={4} />
-                  ) : (
-                    <AnnotatedProtocol
-                      protocolText={protocolText}
-                      improvedText={updatedProtocol}
-                      issues={mappedIssues}
-                      optimizations={mappedOptimizations}
+                    <DataPlots
+                      dataFiles={dataFiles}
+                      dataInterpretations={dataInterpretations}
                     />
                   )}
                 </TabsContent>
 
-                {/* Improved Protocol */}
-                <TabsContent value="improved">
-                  {updatedProtocol === null ? (
-                    <SectionSkeleton rows={6} />
-                  ) : (
-                    <ImprovedProtocol
-                      analysis={{
-                        protocolTitle: "Updated Protocol",
-                        summary: "",
-                        steps: [],
-                        issues: mappedIssues,
-                        optimizations: mappedOptimizations,
-                        improvedProtocol: updatedProtocol,
-                        references: [],
-                      }}
-                      originalText={protocolText}
-                    />
-                  )}
+                {/* Report — rich embedded report with sharing */}
+                <TabsContent value="report">
+                  <DiagnosisReport
+                    protocolTitle={reportTitle}
+                    experimentSummary={experimentSummary}
+                    dataFiles={dataFiles}
+                    dataInterpretations={dataInterpretations}
+                    diagnosedProblems={diagnosedProblems}
+                    possibleSolutions={possibleSolutions}
+                    updatedProtocol={updatedProtocol}
+                  />
                 </TabsContent>
 
                 {/* Chat */}
@@ -1033,39 +1031,6 @@ export default function HowDidItGo() {
                   </div>
                 </TabsContent>
               </Tabs>
-
-              {/* Export bar */}
-              <Card>
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-800">Save your report</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Download as Word, copy to clipboard, or email to yourself or your PI</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button variant="primary" size="sm" onClick={handleDownloadReport}>
-                      <Download className="w-3.5 h-3.5" />
-                      Download .docx
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={handleEmailReport}>
-                      <Mail className="w-3.5 h-3.5" />
-                      Email
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={handleCopyReport}>
-                      {copied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-green-600" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          Copy
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
           </div>
         )}
       </main>
