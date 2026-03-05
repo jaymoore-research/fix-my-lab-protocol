@@ -13,11 +13,11 @@ export default function AuthError() {
         <h1 className="text-2xl font-bold text-slate-900">Access Denied</h1>
         <p className="text-slate-600">
           Fix My Lab Protocol is restricted to <strong>@ukdri.ac.uk</strong> accounts.
-          Please sign in with your UKDRI Microsoft account.
+          Please sign in with your UKDRI email address.
         </p>
         <Button
           variant="primary"
-          onClick={() => (window.location.href = "/api/auth/signin")}
+          onClick={() => (window.location.href = "/")}
         >
           <Beaker className="w-4 h-4" />
           Try Again

@@ -85,7 +85,12 @@ export function HeroCanvas() {
     };
 
     resize();
-    window.addEventListener("resize", resize);
+    let resizeTimer: ReturnType<typeof setTimeout>;
+    const debouncedResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 200);
+    };
+    window.addEventListener("resize", debouncedResize);
 
     const draw = (time: number) => {
       const w = canvas.width / (window.devicePixelRatio || 1);
@@ -162,7 +167,8 @@ export function HeroCanvas() {
     animRef.current = requestAnimationFrame(draw);
 
     return () => {
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", debouncedResize);
+      clearTimeout(resizeTimer);
       cancelAnimationFrame(animRef.current);
     };
   }, []);

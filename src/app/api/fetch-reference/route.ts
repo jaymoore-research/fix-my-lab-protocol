@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { requireAuth } from "@/lib/api-guard";
 
 interface FetchReferenceRequest {
   title: string;
@@ -111,6 +112,9 @@ Extract the 1–3 sentences from the abstract that are MOST directly relevant to
 /* ── Route handler ───────────────────────────────────────────── */
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth();
+  if (denied) return denied;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "Anthropic API key not configured" }, { status: 500 });

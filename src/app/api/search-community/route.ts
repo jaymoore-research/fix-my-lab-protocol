@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/api-guard";
 
 interface RedditPost {
   data: {
@@ -45,12 +46,16 @@ const LAB_SUBREDDITS = [
 ];
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
-    const { query, maxResults = 6 } = body as {
+    const { query, maxResults: rawMax = 6 } = body as {
       query: string;
       maxResults?: number;
     };
+    const maxResults = Math.min(Math.max(1, Number(rawMax) || 6), 20);
 
     if (!query || typeof query !== "string") {
       return NextResponse.json(
@@ -69,6 +74,7 @@ export async function POST(request: NextRequest) {
       headers: {
         "User-Agent": "fix-my-lab-protocol/1.0 (protocol analysis tool)",
       },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!res.ok) {

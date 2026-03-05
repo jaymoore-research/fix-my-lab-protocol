@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import type { ProtocolIssue, ProtocolOptimization, ProtocolStep } from "@/types/analysis";
+import { requireAuth } from "@/lib/api-guard";
 
 interface ChaseRequest {
   protocolText: string;
@@ -123,6 +124,9 @@ Please draft technical support emails to the relevant reagent manufacturers for 
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth({ rateLimit: 10, rateWindow: 60_000 });
+  if (denied) return denied;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -152,7 +156,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const message = await client.messages.create({
-      model: "claude-opus-4-6",
+      model: "claude-sonnet-4-20250514",
       max_tokens: 8192,
       system: SYSTEM_PROMPT,
       messages: [

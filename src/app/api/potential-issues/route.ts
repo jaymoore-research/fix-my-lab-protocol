@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import type { ProtocolIssue, ProtocolOptimization, ProtocolStep } from "@/types/analysis";
+import { requireAuth } from "@/lib/api-guard";
 
 interface PotentialIssuesRequest {
   protocolText: string;
@@ -75,6 +76,9 @@ Guidelines:
 - communitySearchQueries should be what a frustrated researcher would type into Reddit or ResearchGate`;
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth({ rateLimit: 10, rateWindow: 60_000 });
+  if (denied) return denied;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "Anthropic API key not configured" }, { status: 500 });
@@ -118,7 +122,7 @@ Generate potential issues that are commonly encountered with this type of protoc
 
   try {
     const message = await client.messages.create({
-      model: "claude-opus-4-6",
+      model: "claude-sonnet-4-20250514",
       max_tokens: 6000,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
@@ -134,7 +138,6 @@ Generate potential issues that are commonly encountered with this type of protoc
       jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
     }
 
-    console.log("[potential-issues] Raw text (first 500):", jsonText.slice(0, 500));
     const parsed: PotentialIssuesResult = JSON.parse(jsonText);
     return NextResponse.json({ success: true, ...parsed });
   } catch (err) {

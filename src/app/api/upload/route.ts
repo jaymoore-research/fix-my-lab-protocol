@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
+import { requireAuth } from '@/lib/api-guard';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB (phone photos can be large)
 
@@ -160,7 +161,19 @@ function getFileTypeFromBlob(name: string, mimeType: string): string | null {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAuth({ rateLimit: 20, rateWindow: 60_000 });
+  if (denied) return denied;
+
   try {
+    // Pre-check Content-Length to reject huge uploads before parsing into memory
+    const contentLength = parseInt(request.headers.get('content-length') || '0', 10);
+    if (contentLength > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { success: false, error: 'File size exceeds 20MB limit' },
+        { status: 413 }
+      );
+    }
+
     const formData = await request.formData();
     const file = formData.get('file');
 

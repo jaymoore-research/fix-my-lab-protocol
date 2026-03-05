@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/api-guard";
 
 interface ESearchResult {
   esearchresult: {
@@ -38,12 +39,16 @@ function parseAbstractsFromXml(xml: string): Record<string, string> {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
-    const { query, maxResults = 5 } = body as {
+    const { query, maxResults: rawMax = 5 } = body as {
       query: string;
       maxResults?: number;
     };
+    const maxResults = Math.min(Math.max(1, Number(rawMax) || 5), 20);
 
     if (!query || typeof query !== "string") {
       return NextResponse.json(
@@ -56,7 +61,7 @@ export async function POST(request: NextRequest) {
 
     // Step 1: Search for PMIDs
     const searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=${maxResults}&term=${encodedQuery}`;
-    const searchRes = await fetch(searchUrl);
+    const searchRes = await fetch(searchUrl, { signal: AbortSignal.timeout(10_000) });
 
     if (!searchRes.ok) {
       return NextResponse.json(
@@ -75,8 +80,8 @@ export async function POST(request: NextRequest) {
     // Step 2: Fetch summaries and abstracts in parallel
     const idList = pmids.join(",");
     const [summaryRes, abstractRes] = await Promise.all([
-      fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${idList}`),
-      fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${idList}`),
+      fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${idList}`, { signal: AbortSignal.timeout(10_000) }),
+      fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&rettype=abstract&retmode=xml&id=${idList}`, { signal: AbortSignal.timeout(10_000) }),
     ]);
 
     if (!summaryRes.ok) {

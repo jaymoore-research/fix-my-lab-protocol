@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
-import { useSession, signIn, signOut } from "next-auth/react";
+import React, { useState, useCallback, useRef, type FormEvent } from "react";
+import { useSession, signOut } from "next-auth/react";
 import { useDropzone } from "react-dropzone";
 import {
   Upload,
@@ -32,6 +32,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -112,6 +113,88 @@ function SectionSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
+function SignInGate() {
+  const [email, setEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSending(true);
+    setError("");
+
+    const res = await fetch("/api/auth/send-magic-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+
+    if (res.ok) {
+      setSent(true);
+    } else {
+      const data = await res.json();
+      setError(data.error || "Something went wrong.");
+    }
+    setSending(false);
+  }
+
+  if (sent) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
+        <div className="max-w-md mx-auto px-6 text-center space-y-6">
+          <div className="w-14 h-14 rounded-xl bg-green-100 flex items-center justify-center mx-auto">
+            <Mail className="w-7 h-7 text-green-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Check your email</h1>
+          <p className="text-slate-600">
+            We sent a sign-in link to <strong>{email}</strong>. Click the link to access Fix My Lab Protocol.
+          </p>
+          <p className="text-sm text-slate-400">The link expires in 15 minutes.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
+      <div className="max-w-md mx-auto px-6 text-center space-y-6">
+        <div className="w-14 h-14 rounded-xl bg-blue-600 flex items-center justify-center mx-auto">
+          <Beaker className="w-7 h-7 text-white" />
+        </div>
+        <h1 className="text-2xl font-bold text-slate-900">Fix My Lab Protocol</h1>
+        <p className="text-slate-600">
+          AI-powered protocol analysis for UKDRI researchers. Enter your <strong>@ukdri.ac.uk</strong> email to sign in.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input
+            type="email"
+            placeholder="you@ukdri.ac.uk"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="w-full px-4 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <Button variant="primary" size="lg" type="submit" disabled={sending}>
+            {sending ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Sending...
+              </>
+            ) : (
+              <>
+                <Mail className="w-4 h-4" />
+                Send sign-in link
+              </>
+            )}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const { data: session, status: sessionStatus } = useSession();
   const [appState, setAppState] = useState<AppState>("input");
@@ -121,6 +204,8 @@ export default function Home() {
   const [feedbackEmail, setFeedbackEmail] = useState("");
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
+  const [feedbackSending, setFeedbackSending] = useState(false);
   const [protocolText, setProtocolText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   // Per-section streaming state — null = still loading, value = ready to render
@@ -160,6 +245,10 @@ export default function Home() {
   const [chaseEmails, setChaseEmails] = useState<ChaseEmail[]>([]);
   const [chaseLoading, setChaseLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Ref to avoid circular dependency: onDrop (useCallback) needs analyzeProtocol,
+  // but analyzeProtocol is defined later. The ref is always current.
+  const analyzeProtocolRef = useRef<(textOverride?: string) => Promise<void>>(async () => {});
 
   // Convert any image to JPEG via canvas — handles HEIC, large files, ensures Claude-compatible bytes
   const normalizeImage = (file: File): Promise<File> =>
@@ -213,7 +302,7 @@ export default function Home() {
       }
 
       setProtocolText(data.text);
-      analyzeProtocol(data.text);
+      analyzeProtocolRef.current(data.text);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
       setAppState("error");
@@ -278,8 +367,11 @@ export default function Home() {
       let coreOpts: ProtocolOptimization[] | null = null;
       let coreMeta: { protocolTitle: string; summary: string } | null = null;
 
+      let secondaryFired = false;
       const triggerSecondary = () => {
+        if (secondaryFired) return;
         if (coreMeta && coreSteps && coreIssues && coreOpts) {
+          secondaryFired = true;
           const synth: AnalysisResult = {
             ...coreMeta,
             steps: coreSteps,
@@ -363,6 +455,7 @@ export default function Home() {
       setAppState("error");
     }
   };
+  analyzeProtocolRef.current = analyzeProtocol;
 
   const searchLiterature = async (query: string) => {
     setLiteratureLoading(true);
@@ -523,22 +616,7 @@ export default function Home() {
   }
 
   if (!session) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 flex items-center justify-center">
-        <div className="max-w-md mx-auto px-6 text-center space-y-6">
-          <div className="w-14 h-14 rounded-xl bg-blue-600 flex items-center justify-center mx-auto">
-            <Beaker className="w-7 h-7 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Fix My Lab Protocol</h1>
-          <p className="text-slate-600">
-            AI-powered protocol analysis for UKDRI researchers. Sign in with your <strong>@ukdri.ac.uk</strong> Microsoft account to continue.
-          </p>
-          <Button variant="primary" size="lg" onClick={() => signIn("microsoft-entra-id")}>
-            Sign in with Microsoft
-          </Button>
-        </div>
-      </div>
-    );
+    return <SignInGate />;
   }
 
   return (
@@ -606,16 +684,28 @@ export default function Home() {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  await fetch("/api/feedback", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      name: feedbackName,
-                      email: feedbackEmail,
-                      message: feedbackMessage,
-                    }),
-                  });
-                  setFeedbackSent(true);
+                  setFeedbackError("");
+                  setFeedbackSending(true);
+                  try {
+                    const res = await fetch("/api/feedback", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        name: feedbackName,
+                        email: feedbackEmail,
+                        message: feedbackMessage,
+                      }),
+                    });
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => null);
+                      throw new Error(data?.error || "Failed to send feedback");
+                    }
+                    setFeedbackSent(true);
+                  } catch (err) {
+                    setFeedbackError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+                  } finally {
+                    setFeedbackSending(false);
+                  }
                 }}
                 className="px-6 py-5 space-y-4"
               >
@@ -657,12 +747,16 @@ export default function Home() {
                     className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                   />
                 </div>
+                {feedbackError && (
+                  <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{feedbackError}</p>
+                )}
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg py-2.5 transition-colors"
+                  disabled={feedbackSending}
+                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg py-2.5 transition-colors"
                 >
                   <Send className="w-4 h-4" />
-                  Send Feedback
+                  {feedbackSending ? "Sending…" : "Send Feedback"}
                 </button>
               </form>
             )}
@@ -852,6 +946,7 @@ export default function Home() {
 
         {/* Results State — shown as soon as protocolMeta arrives */}
         {appState === "results" && (
+          <ErrorBoundary>
           <div className="space-y-6">
             {/* Summary Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1326,6 +1421,7 @@ export default function Home() {
               </TabsContent>
             </Tabs>
           </div>
+          </ErrorBoundary>
         )}
       </main>
 

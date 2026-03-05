@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/api-guard";
 
 interface ProductRequest {
   products: {
@@ -143,6 +144,9 @@ async function fetchProductMeta(url: string): Promise<{ description: string; ima
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth();
+  if (denied) return denied;
+
   try {
     const body: ProductRequest = await request.json();
     const { products } = body;

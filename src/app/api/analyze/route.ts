@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { requireAuth } from "@/lib/api-guard";
 
 interface AnalyzeRequest {
   text: string;
@@ -49,6 +50,9 @@ function getUserPrompt(text: string, mode: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAuth({ rateLimit: 10, rateWindow: 60_000 });
+  if (denied) return denied;
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -72,6 +76,13 @@ export async function POST(request: NextRequest) {
   if (!text || typeof text !== "string" || text.trim().length === 0) {
     return NextResponse.json(
       { error: "Protocol text is required" },
+      { status: 400 }
+    );
+  }
+
+  if (text.length > 50_000) {
+    return NextResponse.json(
+      { error: "Protocol text is too long (max 50,000 characters)" },
       { status: 400 }
     );
   }
