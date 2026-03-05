@@ -60,12 +60,19 @@ CRITICAL — Citation and conciseness rules:
 - Flag deviations from manufacturer protocols or published best practices explicitly.
 - If experimental data or researcher notes are provided, reference specific observations.`;
 
+/* ── Helpers ───────────────────────────────────────────────────── */
+
+/** Strip optional code fences and parse JSON from an LLM response. */
+function parseJsonResponse(raw: string): unknown {
+  let text = raw.trim();
+  if (text.startsWith("```")) {
+    text = text.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
+  }
+  return JSON.parse(text);
+}
+
 /* ── Pre-analysis enrichment ─────────────────────────────────── */
 
-/**
- * Fast keyword extraction via Haiku — identifies the technique, kit,
- * manufacturer, and key reagents so we can search PubMed and community.
- */
 interface TokenUsage { input_tokens: number; output_tokens: number }
 
 interface ProtocolInfo {
@@ -148,8 +155,8 @@ async function researchCommonIssues(
   if (!technique) return empty;
   try {
     const resp = await client.messages.create({
-      model: "claude-sonnet-4-20250514",
-      max_tokens: 6000,
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 2500,
       system: `You are a senior lab researcher and troubleshooting expert. Given a protocol, generate commonly encountered issues drawn from troubleshooting guides, forums, and literature.
 
 Return ONLY valid JSON:
@@ -186,12 +193,8 @@ Generate common issues researchers encounter with this type of protocol.`,
       }],
     });
     const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
-    const text = resp.content[0].type === "text" ? resp.content[0].text : "";
-    let jsonText = text.trim();
-    if (jsonText.startsWith("```")) {
-      jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
-    }
-    const parsed = JSON.parse(jsonText);
+    const raw = resp.content[0].type === "text" ? resp.content[0].text : "";
+    const parsed = parseJsonResponse(raw) as { stages?: { issues?: { title: string; severity: string; description: string }[] }[] };
 
     // Format as context block for the main prompt (no citation keys — these are AI-generated, not real sources)
     const contextLines: string[] = [];
@@ -222,7 +225,7 @@ async function verifyMath(
   try {
     const resp = await client.messages.create({
       model: "claude-sonnet-4-20250514",
-      max_tokens: 4000,
+      max_tokens: 2500,
       system: `You are a laboratory calculations expert. Given a protocol, find EVERY numerical calculation, value, or quantitative statement and verify its correctness.
 
 Check ALL of these categories:
@@ -270,12 +273,8 @@ Rules:
       }],
     });
     const usage = { input_tokens: resp.usage.input_tokens, output_tokens: resp.usage.output_tokens };
-    const text = resp.content[0].type === "text" ? resp.content[0].text : "";
-    let jsonText = text.trim();
-    if (jsonText.startsWith("```")) {
-      jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
-    }
-    return { structured: JSON.parse(jsonText), usage };
+    const raw = resp.content[0].type === "text" ? resp.content[0].text : "";
+    return { structured: parseJsonResponse(raw) as Record<string, unknown>, usage };
   } catch {
     return empty;
   }
@@ -433,7 +432,6 @@ export async function POST(request: NextRequest) {
         // + N PubMed sub-queries + M Reddit sub-queries
         const litQueries = buildSearchQueries(protocolInfo);
         const communityQueries = buildCommunityQueries(protocolInfo);
-        const expectedSubAgents = 4 + litQueries.length + communityQueries.length;
 
         const emitProgress = () => {
           controller.enqueue(encoder.encode(JSON.stringify({
