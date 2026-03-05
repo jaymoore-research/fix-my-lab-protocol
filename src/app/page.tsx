@@ -132,7 +132,32 @@ export default function Home() {
   const [appState, setAppState] = useState<AppState>("input");
   const [protocolText, setProtocolText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  // Per-section streaming state — null = still loading, value = ready to render
+  const [protocolMeta, setProtocolMeta] = useState<{
+    protocolTitle: string;
+    summary: string;
+  } | null>(null);
+  const [steps, setSteps] = useState<ProtocolStep[] | null>(null);
+  const [issues, setIssues] = useState<ProtocolIssue[] | null>(null);
+  const [optimizations, setOptimizations] = useState<ProtocolOptimization[] | null>(null);
+  const [references, setReferences] = useState<ProtocolReference[] | null>(null);
+  const [reagentProducts, setReagentProducts] = useState<ReagentProduct[] | null>(null);
+  const [improvedProtocol, setImprovedProtocol] = useState<string | null>(null);
+
+  // Synthetic full analysis object for child components (null until core sections arrive)
+  const analysis: AnalysisResult | null =
+    protocolMeta && steps && issues && optimizations
+      ? {
+          ...protocolMeta,
+          steps,
+          issues,
+          optimizations,
+          references: references ?? [],
+          reagentProducts: reagentProducts ?? [],
+          improvedProtocol: improvedProtocol ?? "",
+        }
+      : null;
+
   const [literature, setLiterature] = useState<LiteratureArticle[]>([]);
   const [literatureLoading, setLiteratureLoading] = useState(false);
   const [communityThreads, setCommunityThreads] = useState<CommunityThread[]>([]);
@@ -191,9 +216,18 @@ export default function Home() {
 
     setAppState("analyzing");
     setError(null);
-    setAnalysis(null);
+    setProtocolMeta(null);
+    setSteps(null);
+    setIssues(null);
+    setOptimizations(null);
+    setReferences(null);
+    setReagentProducts(null);
+    setImprovedProtocol(null);
     setLiterature([]);
     setCommunityThreads([]);
+    setProductInfo({});
+    setPotentialIssuesData(null);
+    setChaseEmails([]);
 
     try {
       const res = await fetch("/api/analyze", {
@@ -207,53 +241,95 @@ export default function Home() {
         throw new Error(errData.error || "Analysis failed");
       }
 
-      // Route returns NDJSON — one JSON object per line
-      const responseText = await res.text();
-      const lines = responseText.trim().split("\n").filter(Boolean);
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let metaReceived = false;
 
-      const result: Partial<AnalysisResult> = {};
-      for (const line of lines) {
-        const obj = JSON.parse(line);
-        switch (obj.type) {
-          case "meta":
-            result.protocolTitle = obj.protocolTitle;
-            result.summary = obj.summary;
-            break;
-          case "steps":
-            result.steps = obj.data;
-            break;
-          case "issues":
-            result.issues = obj.data;
-            break;
-          case "optimizations":
-            result.optimizations = obj.data;
-            break;
-          case "references":
-            result.references = obj.data;
-            break;
-          case "reagentProducts":
-            result.reagentProducts = obj.data;
-            break;
-          case "improvedProtocol":
-            result.improvedProtocol = obj.data;
-            break;
+      // Accumulate core sections to trigger secondary fetches once all arrive
+      let coreSteps: ProtocolStep[] | null = null;
+      let coreIssues: ProtocolIssue[] | null = null;
+      let coreOpts: ProtocolOptimization[] | null = null;
+      let coreMeta: { protocolTitle: string; summary: string } | null = null;
+
+      const triggerSecondary = () => {
+        if (coreMeta && coreSteps && coreIssues && coreOpts) {
+          const synth: AnalysisResult = {
+            ...coreMeta,
+            steps: coreSteps,
+            issues: coreIssues,
+            optimizations: coreOpts,
+            references: [],
+            reagentProducts: [],
+            improvedProtocol: "",
+          };
+          fetchPotentialIssues(synth, text);
+          fetchChaseEmails(synth, text);
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop()!;
+        for (const line of lines) {
+          try {
+            const obj = JSON.parse(line.trim());
+            switch (obj.type) {
+              case "meta":
+                coreMeta = { protocolTitle: obj.protocolTitle, summary: obj.summary };
+                setProtocolMeta(coreMeta);
+                if (!metaReceived) {
+                  metaReceived = true;
+                  setAppState("results");
+                }
+                searchLiterature(obj.protocolTitle);
+                searchCommunity(obj.protocolTitle);
+                triggerSecondary();
+                break;
+              case "steps":
+                coreSteps = obj.data;
+                setSteps(obj.data);
+                triggerSecondary();
+                break;
+              case "issues":
+                coreIssues = obj.data;
+                setIssues(obj.data);
+                triggerSecondary();
+                break;
+              case "optimizations":
+                coreOpts = obj.data;
+                setOptimizations(obj.data);
+                triggerSecondary();
+                break;
+              case "references":
+                setReferences(obj.data);
+                break;
+              case "reagentProducts":
+                setReagentProducts(obj.data);
+                if (obj.data?.length > 0) lookupProducts(obj.data);
+                break;
+              case "improvedProtocol":
+                setImprovedProtocol(obj.data);
+                break;
+            }
+          } catch {
+            // Incomplete or non-JSON line — skip
+          }
         }
       }
-
-      if (!result.protocolTitle || !result.steps || !result.issues || !result.optimizations) {
-        throw new Error("Incomplete response from AI — please try again");
+      // Flush any remaining buffer content
+      if (buffer.trim()) {
+        try {
+          const obj = JSON.parse(buffer.trim());
+          if (obj.type === "improvedProtocol") setImprovedProtocol(obj.data);
+        } catch { /* ignore */ }
       }
 
-      const data = result as AnalysisResult;
-      setAnalysis(data);
-      setAppState("results");
-      const searchQuery = data.protocolTitle || text.slice(0, 100);
-      searchLiterature(searchQuery);
-      searchCommunity(searchQuery);
-      fetchPotentialIssues(data, text);
-      fetchChaseEmails(data, text);
-      if (data.reagentProducts && data.reagentProducts.length > 0) {
-        lookupProducts(data.reagentProducts);
+      if (!metaReceived) {
+        throw new Error("Analysis failed: no response received from AI");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Analysis failed");
@@ -375,7 +451,13 @@ export default function Home() {
     setAppState("input");
     setProtocolText("");
     setFileName(null);
-    setAnalysis(null);
+    setProtocolMeta(null);
+    setSteps(null);
+    setIssues(null);
+    setOptimizations(null);
+    setReferences(null);
+    setReagentProducts(null);
+    setImprovedProtocol(null);
     setLiterature([]);
     setCommunityThreads([]);
     setProductInfo({});
@@ -384,9 +466,10 @@ export default function Home() {
     setError(null);
   };
 
-  const criticalCount = analysis?.issues.filter((i) => i.severity === "critical").length ?? 0;
-  const warningCount = analysis?.issues.filter((i) => i.severity === "warning").length ?? 0;
-  const infoCount = analysis?.issues.filter((i) => i.severity === "info").length ?? 0;
+  // null while issues section is still loading
+  const criticalCount = issues?.filter((i) => i.severity === "critical").length ?? null;
+  const warningCount = issues?.filter((i) => i.severity === "warning").length ?? null;
+  const infoCount = issues?.filter((i) => i.severity === "info").length ?? null;
 
   return (
     <div className="min-h-screen">
@@ -435,15 +518,21 @@ export default function Home() {
                       e.preventDefault();
                       e.stopPropagation();
                       setProtocolText(PROBE_SEQ_V4_TEXT);
-                      setAnalysis(PROBE_SEQ_V4_ANALYSIS);
+                      const q = PROBE_SEQ_V4_ANALYSIS;
+                      setProtocolMeta({ protocolTitle: q.protocolTitle, summary: q.summary });
+                      setSteps(q.steps);
+                      setIssues(q.issues);
+                      setOptimizations(q.optimizations);
+                      setReferences(q.references);
+                      setReagentProducts(q.reagentProducts ?? []);
+                      setImprovedProtocol(q.improvedProtocol);
                       setAppState("results");
-                      const q = PROBE_SEQ_V4_ANALYSIS.protocolTitle || "Probe-Seq";
-                      searchLiterature(q);
-                      searchCommunity(q);
-                      fetchPotentialIssues(PROBE_SEQ_V4_ANALYSIS, PROBE_SEQ_V4_TEXT);
-                      fetchChaseEmails(PROBE_SEQ_V4_ANALYSIS, PROBE_SEQ_V4_TEXT);
-                      if (PROBE_SEQ_V4_ANALYSIS.reagentProducts?.length) {
-                        lookupProducts(PROBE_SEQ_V4_ANALYSIS.reagentProducts);
+                      searchLiterature(q.protocolTitle || "Probe-Seq");
+                      searchCommunity(q.protocolTitle || "Probe-Seq");
+                      fetchPotentialIssues(q, PROBE_SEQ_V4_TEXT);
+                      fetchChaseEmails(q, PROBE_SEQ_V4_TEXT);
+                      if (q.reagentProducts?.length) {
+                        lookupProducts(q.reagentProducts);
                       }
                     }}
                   >
@@ -546,29 +635,43 @@ export default function Home() {
           </div>
         )}
 
-        {/* Results State */}
-        {appState === "results" && analysis && (
+        {/* Results State — shown as soon as protocolMeta arrives */}
+        {appState === "results" && (
           <div className="space-y-6">
             {/* Summary Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-bold text-slate-900">{analysis.protocolTitle}</h2>
-                <p className="text-slate-600 mt-1">{analysis.summary}</p>
+                <h2 className="text-2xl font-bold text-slate-900">
+                  {protocolMeta?.protocolTitle ?? (
+                    <span className="inline-block w-64 h-7 bg-slate-200 rounded animate-pulse" />
+                  )}
+                </h2>
+                <p className="text-slate-600 mt-1">
+                  {protocolMeta?.summary ?? (
+                    <span className="inline-block w-96 h-4 bg-slate-100 rounded animate-pulse mt-1" />
+                  )}
+                </p>
               </div>
               <div className="flex gap-2 flex-shrink-0">
-                {criticalCount > 0 && (
-                  <Badge variant="error">{criticalCount} Critical</Badge>
-                )}
-                {warningCount > 0 && (
-                  <Badge variant="warning">
-                    {warningCount} Warning{warningCount > 1 ? "s" : ""}
-                  </Badge>
-                )}
-                {infoCount > 0 && (
-                  <Badge variant="info">{infoCount} Info</Badge>
-                )}
-                {analysis.issues.length === 0 && (
-                  <Badge variant="pass">No Issues Found</Badge>
+                {issues === null ? (
+                  <span className="inline-block w-20 h-6 bg-slate-100 rounded-full animate-pulse" />
+                ) : (
+                  <>
+                    {criticalCount! > 0 && (
+                      <Badge variant="error">{criticalCount} Critical</Badge>
+                    )}
+                    {warningCount! > 0 && (
+                      <Badge variant="warning">
+                        {warningCount} Warning{warningCount! > 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                    {infoCount! > 0 && (
+                      <Badge variant="info">{infoCount} Info</Badge>
+                    )}
+                    {issues.length === 0 && (
+                      <Badge variant="pass">No Issues Found</Badge>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -604,15 +707,22 @@ export default function Home() {
 
               {/* Review — Annotated Protocol */}
               <TabsContent value="review">
-                <AnnotatedProtocol
-                  protocolText={protocolText}
-                  issues={analysis.issues}
-                  optimizations={analysis.optimizations}
-                />
+                {analysis ? (
+                  <AnnotatedProtocol
+                    protocolText={protocolText}
+                    issues={analysis.issues}
+                    optimizations={analysis.optimizations}
+                  />
+                ) : (
+                  <SectionSkeleton rows={4} />
+                )}
               </TabsContent>
 
               {/* Combined Analysis — Steps with inline Issues & Optimizations */}
               <TabsContent value="analysis">
+                {analysis === null ? (
+                  <SectionSkeleton rows={4} />
+                ) : (
                 <div className="space-y-3">
                   {/* General issues (not tied to a step) */}
                   {(() => {
@@ -741,27 +851,36 @@ export default function Home() {
                     </Card>
                   )}
                 </div>
+                )}
               </TabsContent>
 
               {/* Improved Protocol */}
               <TabsContent value="improved">
-                <ImprovedProtocol analysis={analysis} originalText={protocolText} />
+                {analysis === null || improvedProtocol === null ? (
+                  <SectionSkeleton rows={6} />
+                ) : (
+                  <ImprovedProtocol analysis={analysis} originalText={protocolText} />
+                )}
               </TabsContent>
 
 
               {/* Chase for Me */}
               <TabsContent value="chase-for-me">
-                <ChaseForMe analysis={analysis} protocolText={protocolText} prefetchedEmails={chaseEmails} prefetchedLoading={chaseLoading} />
+                {analysis ? (
+                  <ChaseForMe analysis={analysis} protocolText={protocolText} prefetchedEmails={chaseEmails} prefetchedLoading={chaseLoading} />
+                ) : (
+                  <SectionSkeleton rows={3} />
+                )}
               </TabsContent>
 
               {/* Literature */}
               <TabsContent value="literature">
                 <div className="space-y-4">
                   {/* AI-suggested references — fetches real PubMed data + relevant excerpt */}
-                  {analysis.references.length > 0 && (
+                  {references !== null && references.length > 0 && (
                     <div className="space-y-3">
                       <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">AI-Identified References</h3>
-                      {analysis.references.map((ref, i) => (
+                      {references.map((ref, i) => (
                         <AiReferenceCard key={i} ref_={ref} />
                       ))}
                     </div>
@@ -786,7 +905,7 @@ export default function Home() {
                       </Card>
                     ) : (
                       literature.map((article) => {
-                        const hlTerms = getHighlightTerms(analysis);
+                        const hlTerms = analysis ? getHighlightTerms(analysis) : [];
                         return (
                           <Card key={article.pmid}>
                             <div className="space-y-2">
@@ -851,7 +970,7 @@ export default function Home() {
                   </div>
 
                   {/* Reagents & Products */}
-                  {(analysis.reagentProducts && analysis.reagentProducts.length > 0) && (
+                  {reagentProducts !== null && reagentProducts.length > 0 && (
                     <div className="space-y-3">
                       <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
                         <Beaker className="w-4 h-4" />
@@ -866,7 +985,7 @@ export default function Home() {
                         </Card>
                       )}
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {analysis.reagentProducts.map((product, i) => {
+                        {reagentProducts.map((product, i) => {
                           const info = productInfo[product.catalogNumber];
                           return (
                             <Card key={i} className="p-4">
@@ -937,7 +1056,7 @@ export default function Home() {
                           { label: "Methods & techniques", suffix: "methods" },
                         ].map(({ label, suffix }) => {
                           const q = encodeURIComponent(
-                            `${analysis.protocolTitle || "lab protocol"} ${suffix}`
+                            `${protocolMeta?.protocolTitle || "lab protocol"} ${suffix}`
                           );
                           return (
                             <a
@@ -1004,7 +1123,11 @@ export default function Home() {
 
               {/* Potential Issues */}
               <TabsContent value="potential-issues">
-                <PotentialIssues analysis={analysis} protocolText={protocolText} prefetchedData={potentialIssuesData} prefetchedLoading={potentialIssuesLoading} />
+                {analysis ? (
+                  <PotentialIssues analysis={analysis} protocolText={protocolText} prefetchedData={potentialIssuesData} prefetchedLoading={potentialIssuesLoading} />
+                ) : (
+                  <SectionSkeleton rows={3} />
+                )}
               </TabsContent>
             </Tabs>
           </div>
@@ -1014,7 +1137,15 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-slate-200 mt-16 py-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center text-sm text-slate-400">
-          Fix My Lab Protocol — Built for laboratory researchers
+          Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
+          <a
+            href="https://jaydata.bio"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-slate-600 transition-colors"
+          >
+            jaydata.bio
+          </a>
         </div>
       </footer>
       </div>
