@@ -1282,7 +1282,8 @@ export default function Home() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-700 transition-colors"
             >
-              <img src="/clawbio-logo.svg" alt="ClawBio" className="h-4 w-4" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/clawbio-logo.svg" alt="ClawBio" width={18} height={18} className="inline-block" />
               ClawBio
             </a>
           </div>

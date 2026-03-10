@@ -1,5 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Velociraptor / raptor outline logo -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
   <!-- Head -->
   <path d="M120 28 Q135 22 148 28 Q155 32 152 38 L138 44 Q132 42 128 38 Z"/>
   <!-- Neck -->
@@ -12,14 +11,12 @@
   <path d="M100 76 Q102 88 100 100 Q98 110 95 118"/>
   <!-- Belly -->
   <path d="M78 95 Q82 105 85 115 Q88 122 95 118"/>
-  <!-- Left leg (back) -->
+  <!-- Left leg -->
   <path d="M82 108 Q78 125 74 140 Q72 148 68 155 Q64 162 58 168"/>
-  <!-- Left foot -->
   <path d="M58 168 Q52 172 46 170"/>
   <path d="M58 168 Q56 174 52 178"/>
-  <!-- Right leg (front) -->
+  <!-- Right leg -->
   <path d="M92 112 Q95 130 98 145 Q100 155 102 162 Q104 168 108 172"/>
-  <!-- Right foot -->
   <path d="M108 172 Q114 176 120 174"/>
   <path d="M108 172 Q110 178 112 182"/>
   <!-- Arms -->
@@ -27,7 +24,7 @@
   <path d="M126 88 Q130 86 132 82"/>
   <path d="M126 88 Q128 92 132 94"/>
   <!-- Eye -->
-  <circle cx="140" cy="32" r="2.5" fill="currentColor" stroke="none"/>
-  <!-- Mouth line -->
+  <circle cx="140" cy="32" r="2.5" fill="#000000" stroke="none"/>
+  <!-- Mouth -->
   <path d="M148 34 Q144 36 138 44"/>
 </svg>
