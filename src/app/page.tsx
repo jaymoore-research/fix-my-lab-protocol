@@ -610,6 +610,23 @@ export default function Home() {
       <HeroCanvas />
       <div className="relative z-10">
 
+      {/* ── ClawBio Powered-by Banner ──────────────────────────── */}
+      <div className="relative overflow-hidden px-4 py-2.5" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)' }}>
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 80% 50% at 20% 40%, rgba(16,185,129,0.08) 0%, transparent 70%), radial-gradient(ellipse 60% 40% at 80% 60%, rgba(16,185,129,0.05) 0%, transparent 70%)' }} />
+        <div className="max-w-6xl mx-auto flex items-center justify-between relative z-10">
+          <a href="https://github.com/ClawBio/ClawBio" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 group">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/clawbio-logo.png" alt="ClawBio" className="h-7" style={{ filter: 'brightness(0) invert(1) sepia(1) saturate(5) hue-rotate(120deg)', animation: 'subtle-float 4s ease-in-out infinite' }} />
+            <span className="text-gray-400 text-xs tracking-wide">
+              Powered by <strong className="text-emerald-400 font-semibold">ClawBio</strong>
+            </span>
+          </a>
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] text-emerald-400 tracking-widest uppercase font-medium" style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}>
+            AI Agent Skill Library
+          </span>
+        </div>
+      </div>
+
       {/* ── Beta banner ─────────────────────────────────────────── */}
       {betaBannerVisible && (
         <div className="bg-blue-600 text-white text-sm">
@@ -1260,31 +1277,41 @@ export default function Home() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-200 mt-16 py-6">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center gap-3 text-sm text-slate-400">
-          <div>
-            Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
-            <a
-              href="https://jaydata.bio"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-slate-600 transition-colors"
-            >
-              jaydata.bio
-            </a>
-          </div>
-          <div className="flex items-center gap-1.5">
-            Made with{" "}
-            <a
-              href="https://clawbio.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-700 transition-colors"
-            >
+      {/* ClawBio Footer */}
+      <footer className="px-4 py-8 mt-8 relative" style={{ background: '#0f172a' }}>
+        <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(16,185,129,0.4), transparent)' }} />
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            {/* Left: logo + tagline */}
+            <a href="https://github.com/ClawBio/ClawBio" target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 group">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/clawbio-logo.svg" alt="ClawBio" width={18} height={18} className="inline-block" />
-              ClawBio
+              <img src="/clawbio-logo.png" alt="ClawBio" className="h-11" style={{ filter: 'brightness(0) invert(1) sepia(1) saturate(5) hue-rotate(120deg)' }} />
+              <div>
+                <div className="text-white font-bold text-lg tracking-tight group-hover:text-emerald-400 transition-colors">ClawBio</div>
+                <div className="text-gray-500 text-xs mt-0.5">The first bioinformatics-native AI agent skill library</div>
+              </div>
+            </a>
+
+            {/* Right: feature pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              {["Local-first", "Privacy-focused", "Reproducible"].map((label) => (
+                <span key={label} className="px-3 py-1 rounded-full text-[11px] text-emerald-400 tracking-wide" style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}>
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Divider */}
+          <div className="border-t border-gray-800 mt-6 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-gray-600 text-xs">
+              Fix My Lab Protocol — Built for laboratory researchers &middot;{" "}
+              <a href="https://jaydata.bio" target="_blank" rel="noopener noreferrer" className="text-gray-500 hover:text-gray-400 transition-colors">
+                jaydata.bio
+              </a>
+            </p>
+            <a href="https://github.com/ClawBio/ClawBio" target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-500 hover:text-emerald-400 transition-colors font-medium">
+              github.com/ClawBio/ClawBio
             </a>
           </div>
         </div>
