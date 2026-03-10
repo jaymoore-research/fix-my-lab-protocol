@@ -751,9 +751,6 @@ export default function Home() {
                       {analysisStats.agents > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.agents} agent{analysisStats.agents !== 1 ? "s" : ""}</p>
                       )}
-                      {analysisStats.tokens > 0 && (
-                        <p className="text-xs text-slate-400">{analysisStats.tokens.toLocaleString()} tokens</p>
-                      )}
                       {analysisStats.papers > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.papers} paper{analysisStats.papers !== 1 ? "s" : ""}</p>
                       )}
@@ -762,9 +759,6 @@ export default function Home() {
                       )}
                       {analysisStats.sources > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.sources} source{analysisStats.sources !== 1 ? "s" : ""}</p>
-                      )}
-                      {analysisStats.contextWords > 0 && (
-                        <p className="text-xs text-slate-400">{analysisStats.contextWords.toLocaleString()} context words</p>
                       )}
                       {analysisStats.skills > 0 && (
                         <p className="text-xs text-slate-400">{analysisStats.skills} skill{analysisStats.skills !== 1 ? "s" : ""}</p>
@@ -1278,6 +1272,18 @@ export default function Home() {
               className="hover:text-slate-600 transition-colors"
             >
               jaydata.bio
+            </a>
+          </div>
+          <div className="flex items-center gap-1.5">
+            Made with{" "}
+            <a
+              href="https://clawbio.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-700 transition-colors"
+            >
+              <img src="/clawbio-logo.svg" alt="ClawBio" className="h-4 w-4" />
+              ClawBio
             </a>
           </div>
         </div>
