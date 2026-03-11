@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fix My Lab Protocol
 
-## Getting Started
+> AI-powered lab protocol analysis — upload a protocol, get actionable feedback.
 
-First, run the development server:
+**Live app:** [fix-my-lab-protocol.jaydata.bio](https://fix-my-lab-protocol.jaydata.bio)
+
+---
+
+## What it does
+
+Upload a lab protocol (PDF, DOCX, XLSX, or plain text) and Fix My Lab Protocol will:
+
+- **Parse & structure** the protocol into discrete steps, reagents, and parameters
+- **Flag potential issues** — missing controls, ambiguous volumes, temperature gaps, and more
+- **Suggest optimisations** grounded in the literature, with inline references
+- **Search PubMed** for related articles and surface relevant excerpts
+- **Look up reagents & products** with supplier details
+- **Draft chase emails** for missing information from collaborators
+- **Chat with your report** — ask follow-up questions about the analysis
+- **Export** the improved protocol as Word, PDF, or clipboard
+
+## Tech stack
+
+| Layer | Tech |
+|-------|------|
+| Framework | Next.js 14 (App Router) |
+| UI | React 18, Tailwind CSS v3, Framer Motion |
+| AI | Claude (Anthropic SDK) |
+| Literature | PubMed NCBI E-utilities |
+| Auth | NextAuth v5 (magic-link email) |
+| Email | Resend |
+| Document parsing | pdf-parse, mammoth, xlsx |
+| Export | docx, jspdf, html-to-image |
+| Hosting | Vercel |
+
+## Getting started
 
 ```bash
+# Clone
+git clone https://github.com/neurogenomics/fix-my-lab-protocol.git
+cd fix-my-lab-protocol
+
+# Install
+npm install
+
+# Configure environment
+cp .env.local.example .env.local
+# Add your ANTHROPIC_API_KEY (required) and other keys — see .env.local.example
+
+# Run
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## API routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Endpoint | Purpose |
+|----------|---------|
+| `/api/upload` | Parse uploaded documents (PDF, DOCX, XLSX, TXT) |
+| `/api/analyze` | Run Claude analysis on parsed protocol text |
+| `/api/potential-issues` | Deep-dive issue detection |
+| `/api/search-literature` | PubMed article search |
+| `/api/fetch-reference` | Retrieve article metadata and excerpts |
+| `/api/extract-excerpt` | Pull relevant passages from references |
+| `/api/product-lookup` | Reagent / product supplier search |
+| `/api/chase-for-me` | Generate chase emails for missing info |
+| `/api/search-community` | Community protocol search |
+| `/api/upload-data` | Supplementary data file upload |
+| `/api/report/chat` | Conversational follow-ups on the analysis |
+| `/api/feedback` | User feedback submission |
 
-## Learn More
+## License
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Private repository — all rights reserved.
